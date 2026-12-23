@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8">
+<title>Padu outfit</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Padu"><meta name="theme-color" content="#2f56a3">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&family=Gabarito:wght@600;800&display=swap">
+<style>
+:root{color-scheme:light;--bg:#fff;--ink:#14203a;--soft:#e6ecf8;--mute:#4d5a75;--denim:#2f56a3;--stage:#bccdee;--pop:#ffa183}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#111a2e;--ink:#eef2fb;--soft:#1d2a47;--mute:#aebad3;--denim:#1f3a73;--stage:#34528f}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#111a2e;--ink:#eef2fb;--soft:#1d2a47;--mute:#aebad3;--denim:#1f3a73;--stage:#34528f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Gabarito,system-ui,sans-serif;line-height:1.08;margin:0}
+h1{font-size:clamp(32px,6vw,48px);font-weight:800}h2{font-size:30px}h3{font-size:22px}
+p{margin:0}[hidden]{display:none!important}
+.band{padding:clamp(22px,4vw,48px) max(16px,calc((100vw - 1160px)/2))}
+.top{background:var(--denim);color:#fff;display:grid;gap:16px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,.btn{font:600 16px Figtree,system-ui,sans-serif;min-height:44px;padding:9px 16px;border:0;border-radius:10px;background:var(--soft);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+.top .row button{background:#ffffff26;color:#fff}
+.top .row button[aria-pressed=true]{background:#fff;color:#14203a}
+.main,.top .row .main{background:var(--pop);color:#2a120a}
+.on{background:var(--denim);color:#fff}
+button:disabled{opacity:.6;cursor:wait}
+:focus-visible,.btn:focus-within{outline:3px solid var(--pop);outline-offset:2px}
+.btn input{position:absolute;width:1px;height:1px;opacity:0}
+#fits{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:28px}
+.fit{display:grid;gap:12px;align-content:start}
+.look{background:var(--stage);border-radius:16px;display:grid;grid-template-columns:3fr 2fr;gap:12px;padding:14px;align-items:center}
+.look svg{width:100%;height:340px}
+.look div{display:grid;gap:10px}
+.look img{width:100%;height:150px;object-fit:cover;border-radius:10px;display:block}
+.note{color:var(--mute);font-size:14px}
+.closet{background:var(--soft);display:grid;gap:16px}
+.closet .btn.main{background:var(--pop)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(46%,150px),1fr));gap:12px}
+.item{display:block;padding:0;text-align:left;background:var(--bg);overflow:hidden}
+.item img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
+.item span{display:block;padding:9px 11px;font-size:15px;line-height:1.3}
+.item small{display:block;color:var(--mute);font-weight:400;font-size:13px}
+#body img{height:120px;border-radius:10px;display:block}
+dialog{border:0;border-radius:16px;background:var(--bg);color:var(--ink);width:min(440px,calc(100vw - 32px));padding:20px}
+dialog::backdrop{background:#0a1226b0}
+form{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+form h3,form .wide{grid-column:1/-1}
+label{display:grid;gap:4px;font-size:14px}
+.btn{font-size:16px}
+form input,select{font:16px Figtree,system-ui,sans-serif;min-height:44px;width:100%;padding:8px 10px;border:1px solid var(--mute);border-radius:8px;background:var(--bg);color:var(--ink)}
+input[type=color]{padding:4px}
+#msg:empty{display:none}
+#ask{background:var(--pop);color:#2a120a;border-radius:14px;padding:14px;display:flex;gap:14px;align-items:center}
+#ask[hidden]{display:none}#ask img{width:92px;height:92px;object-fit:cover;border-radius:10px;flex:none}
+#ask button{background:#fff;color:#14203a}
+#live,#snap{width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border-radius:0;background:#0b1224;color:#fff;overflow:hidden}
+#live[open],#snap[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+#live .bar,#snap .bar{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px 16px}
+#live .stage,#snap .stage{position:relative;overflow:hidden}
+#view,#cam0,#pic{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#cam0{transform:scaleX(-1)}#view{pointer-events:none;opacity:0}
+#over{position:absolute;inset:auto 16px 16px;display:grid;gap:10px;justify-items:center;text-align:center}
+#lmsg:not(:empty){background:#0b1224d9;padding:10px 14px;border-radius:10px}
+#live .foot{padding:10px 16px 14px;display:grid;gap:8px}
+#live .foot label{display:flex;align-items:center;gap:12px;font-size:15px}
+#size{flex:1;min-height:32px;accent-color:var(--pop)}
+#rack{display:flex;gap:10px;overflow-x:auto;padding:4px}
+#rack button{flex:none;padding:0;width:68px;height:68px;overflow:hidden;background:none}
+#rack button[aria-pressed=true]{outline:3px solid var(--pop)}
+#rack img{width:100%;height:100%;object-fit:cover}
+body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+#nav{position:fixed;inset:auto 0 0;z-index:5;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:8px max(10px,calc((100vw - 560px)/2)) calc(8px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--soft)}
+#nav button{background:none;padding:8px 4px}#nav button[aria-current=page]{background:var(--denim);color:#fff}
+.tab{display:grid;gap:18px}
+.pill{background:var(--soft)}.pill[aria-pressed=true]{background:var(--denim);color:#fff}
+.strip{display:flex;gap:10px;overflow-x:auto;padding:4px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
+.strip button{flex:none;width:104px;padding:0;display:block;overflow:hidden;scroll-snap-align:center;background:var(--soft);font-size:13px;line-height:1.25;text-align:left}
+.strip img{width:104px;height:104px;object-fit:cover;display:block}.strip span{display:block;padding:7px 8px}
+.strip button[aria-pressed=true]{outline:3px solid var(--pop);outline-offset:0}
+.strip,.nowrap,#rack{scrollbar-width:none}.nowrap{flex-wrap:nowrap;overflow-x:auto;padding:4px;margin:-4px}.nowrap>*{flex:none}
+#mix{display:grid;gap:22px}@media(min-width:860px){#mix{grid-template-columns:1fr 1fr;align-items:start}}
+#mix>div{display:grid;gap:16px;align-content:start}
+.stand{background:var(--stage);border-radius:16px;padding:14px;position:relative;overflow:hidden}.stand svg{width:100%;height:360px;display:block}
+.stand.scan::after{content:"";position:absolute;inset:0 0 auto;height:70px;background:linear-gradient(#ffa18300,#ffa183cc);border-bottom:2px solid #fff;animation:scan 1.5s cubic-bezier(.45,0,.4,1) both}
+@keyframes scan{from{transform:translateY(-80px)}to{transform:translateY(400px)}}
+.score{display:flex;gap:16px;align-items:center}.score b{font:800 64px/1 Gabarito,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.rows{display:grid;gap:14px;margin:0}.rows div{display:grid;grid-template-columns:1fr auto;gap:4px 12px}.rows dt{font-weight:600}.rows dd{margin:0;font-variant-numeric:tabular-nums}.rows p{grid-column:1/-1;font-size:15px;color:var(--mute)}
+meter{grid-column:1/-1;width:100%;height:8px;appearance:none;-webkit-appearance:none;border:0;border-radius:4px;background:var(--soft);overflow:hidden}
+meter::-webkit-meter-inner-element{display:block}meter::-webkit-meter-bar{background:var(--soft);border:0;border-radius:4px;height:8px}meter::-webkit-meter-optimum-value,meter::-webkit-meter-suboptimum-value{background:var(--pop);border-radius:4px}meter::-moz-meter-bar{background:var(--pop)}
+.tip{background:var(--soft);border-radius:14px;padding:14px;display:grid;gap:10px;justify-items:start}.tip button:not(.main){background:var(--bg)}
+.closet{background:var(--bg)}.closet .btn,.closet>.row>button:not(.main,.pill){background:var(--soft)}.closet .pill[aria-pressed=true]{background:var(--denim)}.item{background:var(--soft)}
+#ask{flex-wrap:wrap}#ask>div{flex:1 1 200px}
+#snap .pill{background:#ffffff26;color:#fff}#snap .pill[aria-pressed=true]{background:#fff;color:#14203a}
+#snap{color-scheme:dark}#snap .bar button{background:#ffffff26;color:#fff}#sv{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#frame{position:absolute;inset:0;margin:auto;width:min(86%,58vh);aspect-ratio:1;border:3px solid #fff;border-radius:18px;box-shadow:0 0 0 100vmax #0b122480;pointer-events:none}
+#smsg{position:absolute;inset:auto 16px 14px;text-align:center;text-shadow:0 1px 6px #000}
+#snap .foot{padding:12px 16px calc(16px + env(safe-area-inset-bottom));display:grid;gap:14px}
+.shoot{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px}.shoot>:last-child{justify-self:end}
+#shut{width:76px;height:76px;border-radius:50%;background:#fff;border:6px solid #0b1224;box-shadow:0 0 0 4px #fff;padding:0}#shut:active{background:var(--pop)}
+#sprev{width:60px;height:60px;border-radius:10px;object-fit:cover}
+#sundo{background:#ffffff26;color:#fff}
+.flash{animation:flash .25s}@keyframes flash{from{opacity:.1}}
+@media(prefers-reduced-motion:reduce){.stand.scan::after,.flash{animation:none;display:none}.flash{display:block}}
+</style></head><body>
+<main>
+<div data-tab="outfit">
+<header class="band top">
+<h1 id="hi">Mau ke mana hari ini?</h1>
+<div class="row" data-chips="occ" role="group" aria-label="Acara"></div>
+<div class="row" data-chips="wx" role="group" aria-label="Cuaca"></div>
+<div class="row"><button class="main" id="go">Cariin 3 outfit</button></div>
+<p id="msg" role="status"></p>
+</header>
+<section class="band tab">
+<h2 id="rt"></h2>
+<div id="fits"></div>
+<p class="note">Gambar orangnya manekin buat lihat perpaduan warna dan motif, bukan bukti ukurannya pas. <span id="log"></span></p>
+</section>
+</div>
+<section class="band tab" data-tab="mix" hidden>
+<h1>Racik sendiri</h1>
+<div class="row nowrap" data-chips="occ" role="group" aria-label="Acara"></div>
+<div id="mix">
+<div>
+<h3>Atasan</h3><div class="strip" id="ma"></div>
+<h3>Bawahan</h3><div class="strip" id="mb"></div>
+<h3>Sepatu</h3><div class="row nowrap" id="mk"></div>
+</div>
+<div><div class="stand" id="stand"></div>
+<div class="row"><button class="main" id="rate">Nilai outfit ini</button><button id="mlive">Coba live</button></div>
+<div id="verdict" class="tab" role="status"></div></div>
+</div>
+</section>
+<section class="band closet" data-tab="lemari" hidden>
+<h1>Lemari <span id="cnt"></span></h1>
+<p>Dilipat juga boleh, satu baju per foto.</p>
+<div class="row"><button class="main" id="shot">Ambil foto</button>
+<label class="btn">Pilih dari galeri<input id="gal" type="file" accept="image/*" multiple></label>
+<button id="undo" hidden>Batalin hapus</button></div>
+<p id="cmsg" role="status"></p>
+<div id="ask" hidden></div>
+<div id="filters" class="tab"><div class="row nowrap" id="fk" role="group" aria-label="Saring jenis"></div>
+<label style="max-width:220px">Warna<select id="fc"></select></label></div>
+<div class="grid" id="list"></div>
+</section>
+<section class="band tab" data-tab="profil" hidden>
+<h1>Profil</h1>
+<p id="meinfo"></p>
+<div class="row"><button class="main" id="meedit">Ubah ukuran badan</button></div>
+<h2>Foto badan, opsional</h2>
+<p>Buat nyoba baju tanpa nyalain kamera. Berdiri tegak, kelihatan dari kepala sampai kaki.</p>
+<div id="body"></div>
+<div class="row"><label class="btn">Ambil foto<input id="bcam" type="file" accept="image/*" capture="environment"></label>
+<label class="btn">Pilih dari galeri<input id="bgal" type="file" accept="image/*"></label>
+<button id="bdel" hidden>Hapus foto badan</button></div>
+<h2>Data lu di mana?</h2>
+<p>Ukuran badan dan semua foto cuma disimpan di browser HP ini. Kalau data browser dihapus, isinya ikut hilang.</p>
+<div class="row"><button id="wipe">Hapus semua data</button></div><p id="wmsg" role="status"></p>
+</section>
+</main>
+<nav id="nav" aria-label="Menu"><button data-go="outfit">Outfit</button><button data-go="mix">Racik</button><button data-go="lemari">Lemari</button><button data-go="profil">Profil</button></nav>
+<dialog id="reg" aria-labelledby="regt"><form id="regf">
+<h3 id="regt">Kenalan dulu</h3>
+<p class="wide">Ukurannya dipakai buat nyesuain lebar baju di badan lu.</p>
+<label class="wide">Nama panggilan<input id="r-name" maxlength="30" autocomplete="off"></label>
+<label>Tinggi (cm)<input id="r-h" type="number" inputmode="numeric" min="100" max="230" required></label>
+<label>Berat (kg)<input id="r-w" type="number" inputmode="decimal" min="25" max="250" step="0.1" required></label>
+<label>Lingkar dada (cm)<input id="r-chest" type="number" inputmode="numeric" min="50" max="180" placeholder="Opsional"></label>
+<label>Lingkar pinggang (cm)<input id="r-waist" type="number" inputmode="numeric" min="40" max="180" placeholder="Opsional"></label>
+<p class="note wide">Cuma disimpan di HP ini, nggak dikirim ke mana-mana.</p>
+<div class="row wide"><button class="main" type="submit">Simpan</button><button type="button" id="rskip">Nanti aja</button></div>
+</form></dialog>
+<dialog id="sure" aria-labelledby="wt"><div class="tab"><h3 id="wt">Hapus semua data?</h3><p>Semua foto baju, foto badan, ukuran, dan catatan di HP ini bakal hilang dan nggak bisa dibalikin.</p><div class="row"><button class="main" id="wyes">Hapus semua</button><button id="wno">Batal</button></div></div></dialog>
+<dialog id="snap" aria-labelledby="st">
+<div class="bar"><h3 id="st">Foto baju</h3><button id="sx" type="button">Selesai</button></div>
+<div class="stage"><video id="sv" playsinline muted></video><div id="frame"></div><p id="smsg" role="status"></p></div>
+<div class="foot"><div class="row nowrap" id="sk" role="group" aria-label="Jenis baju"></div>
+<div class="shoot"><span><img id="sprev" alt="Foto terakhir" hidden></span><button id="shut" type="button" aria-label="Jepret"></button><button id="sundo" type="button" hidden>Hapus tadi</button></div></div>
+</dialog>
+<dialog id="live" aria-labelledby="lname">
+<div class="bar"><h3 id="lname"></h3><button id="lx" type="button">Tutup</button></div>
+<div class="stage"><video id="cam0" playsinline muted></video><img id="pic" alt="" hidden><canvas id="view" aria-label="Cermin live"></canvas>
+<div id="over"><p id="lmsg" role="status"></p><div class="row"><button id="bkam" type="button" class="main" hidden>Nyalain kamera</button><button id="bfoto" type="button" hidden>Pakai foto badan</button></div></div></div>
+<div class="foot"><div id="rack" role="group" aria-label="Pilih atasan"></div>
+<label for="size">Ukuran<input id="size" type="range" min="0.8" max="1.5" step="0.05" value="1"></label>
+<p class="note" style="color:#c3cde6">Simulasi gaya, baru atasan. Bagian yang ketutup lipatan itu tebakan. Video diproses di perangkat ini, nggak dikirim.</p></div>
+</dialog>
+<dialog id="dlg" aria-labelledby="dt"><form id="ed">
+<h3 id="dt">Koreksi baju</h3>
+<label class="wide">Nama<input id="e-name" required maxlength="60"></label>
+<label>Jenis<select id="e-kind"></select></label>
+<label>Panjang<select id="e-len"><option value="pendek">Pendek</option><option value="panjang">Panjang</option><option value="rok">Rok</option></select></label>
+<label>Motif<select id="e-pat"><option value="polos">Polos</option><option value="garis">Garis</option><option value="kotak">Kotak-kotak</option><option value="denim">Denim</option><option value="logo">Logo atau gambar</option></select></label>
+<label>Fit<select id="e-fit"><option value="slim">Slim</option><option value="regular">Regular</option><option value="loose">Longgar</option></select></label>
+<label>Warna utama<input id="e-color" type="color"></label>
+<label>Warna aksen<input id="e-accent" type="color"></label>
+<label class="wide">Tingkat formal<select id="e-formal"><option value="1">1, buat di rumah</option><option value="2">2, santai</option><option value="3">3, smart casual</option><option value="4">4, rapi</option><option value="5">5, formal</option></select></label>
+<div class="row wide"><button class="main" type="submit">Simpan</button><button type="button" id="ecancel">Tutup</button><button type="button" id="edel">Hapus baju</button></div>
+</form></dialog>
+<script src="live.js?v=3"></script><script src="rating.js?v=3"></script><script src="app.js?v=3"></script>
+</body></html>
