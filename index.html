@@ -25,7 +25,7 @@ button,.btn{font:600 17px/1.2 Barlow,system-ui,sans-serif;color:inherit;border:0
 .rel{position:relative;flex:1;min-height:0}.rel::before{content:"";position:absolute;z-index:2;inset:12px -10px auto;height:9px;background:var(--besi);border-radius:9px;box-shadow:0 7px 8px -3px #16302a55;pointer-events:none}
 .rel>div{display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:0 calc(50% - 92px);position:relative}
 .hang{flex:none;width:184px;height:100%;padding:7px 0 24px;scroll-snap-align:center;opacity:.6;transform:scale(.84);transform-origin:50% 18px;transition:transform .25s,opacity .25s}.hang.on{opacity:1;transform:none}
-.hang svg{display:block;width:100%;height:100%}.hang.on svg{filter:drop-shadow(0 9px 7px #16302a44)}
+.hang svg{display:block;width:100%;height:100%}.hang.on :is(svg,.bj){filter:drop-shadow(0 9px 7px #16302a44)}
 .rel>p{position:absolute;inset:auto 0 3px;text-align:center;font-weight:600;font-size:15px;pointer-events:none}
 #rels::after{content:"";position:absolute;z-index:3;inset:0 0 auto;height:90px;background:linear-gradient(#ffd23f00,#ffd23fb0);border-bottom:3px solid var(--tag);transform:translateY(-100px);pointer-events:none}
 #rels.scan::after{animation:periksa 1s cubic-bezier(.45,0,.4,1)}@keyframes periksa{to{transform:translateY(70vh)}}
@@ -41,7 +41,7 @@ dialog{border:0;padding:0;color:var(--tinta);background:none;margin:auto}dialog:
 .kertas{background:var(--kertas);padding:26px 20px 20px}
 #label,#dlg,#reg,#sure{width:min(420px,calc(100vw - 28px));max-height:calc(100dvh - 40px);overflow:auto;background:var(--kertas);box-shadow:0 14px 26px -8px #16302a88}
 #label[open]{animation:jatuh .45s cubic-bezier(.3,1.4,.5,1);transform-origin:50% 0}@keyframes jatuh{from{transform:translateY(-60px) rotate(-5deg);opacity:0}}
-.atasnya{display:flex;justify-content:space-between;align-items:flex-start}.atasnya b{font-size:118px;line-height:.8;font-variant-numeric:tabular-nums}.duo{display:flex;height:100px}.duo svg{width:78px;height:100%}#lisi h2{margin:14px 0 2px}#lisi h3{margin:20px 0 8px}
+.atasnya{display:flex;justify-content:space-between;align-items:flex-start}.atasnya b{font-size:118px;line-height:.8;font-variant-numeric:tabular-nums}.duo{display:flex;height:100px}.duo .bj{width:78px;height:100%}#lisi h2{margin:14px 0 2px}#lisi h3{margin:20px 0 8px}
 dl div{border-top:2px dashed #16302a55;padding:9px 0;display:grid;grid-template-columns:1fr auto;gap:2px 12px}dl{margin-top:14px}dt,dd{font-size:22px;font-variant-numeric:tabular-nums}dl p{grid-column:1/-1;font-size:16px}
 .swap{background:var(--tag);width:100%;text-align:left;padding:12px 14px;border-radius:3px}.swap strong{display:block}
 .ke{display:grid;grid-template-columns:repeat(3,1fr)}.ke strong{display:block;font:700 38px/1 'Barlow Condensed'}
@@ -49,26 +49,29 @@ dl div{border-top:2px dashed #16302a55;padding:9px 0;display:grid;grid-template-
 #lisi .kecil{margin-top:18px}.bawahnya{position:sticky;bottom:0;background:var(--kertas);display:flex;gap:10px;padding:12px 20px 16px}.bawahnya>*{flex:1}
 form{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:24px 20px 20px}form h3{font-size:32px}form h3,form .wide{grid-column:1/-1}
 label{font-weight:600;font-size:16px}form label{display:grid;gap:4px;align-content:start}form input,select{font:500 17px Barlow,system-ui,sans-serif;color:inherit;min-height:46px;width:100%;padding:8px 10px;border:2px solid var(--tinta);border-radius:3px;background:#fff}input[type=color]{padding:4px}::placeholder{color:#5d706a;opacity:1}
-.banding{display:grid;grid-template-columns:1fr 1fr;gap:12px;height:170px}.banding img{width:100%;height:100%;object-fit:cover;border-radius:3px}.banding div{background:var(--dinding);height:170px;padding:8px}.banding svg{width:100%;height:100%}
+.banding{display:grid;grid-template-columns:1fr 1fr;gap:12px;height:170px}.banding>img{width:100%;height:170px;object-fit:cover;border-radius:3px}.banding div{background:var(--dinding);height:170px;padding:8px}.banding svg{width:100%;height:100%}
 #sure>div{padding:24px 20px;display:grid;gap:14px}
 /* Lemari */
 .hal{padding:calc(22px + env(safe-area-inset-top)) 20px 28px;display:grid;gap:16px}
-#ask{background:var(--kertas);padding:16px;display:flex;gap:14px;align-items:flex-start;box-shadow:0 8px 14px -8px #16302a88}#ask img{width:86px;height:86px;object-fit:cover;border-radius:3px;flex:none}.isi{display:grid;gap:10px}.isi .row{display:flex;flex-wrap:wrap;gap:8px}.isi .row button{background:var(--dinding);border-radius:3px;padding:8px 12px}
+#ask{background:var(--kertas);padding:18px 16px;box-shadow:0 8px 14px -8px #16302a88;display:grid;gap:10px}
+.cek{display:grid;grid-template-columns:84px 1fr;gap:14px;border-top:2px dashed #16302a55;padding-top:12px}.cek img{width:84px;height:84px;object-fit:cover;border-radius:3px}.cek>div{display:grid;gap:8px;align-content:start}.cek select{font:500 16px Barlow,system-ui,sans-serif;color:inherit;min-height:44px;border:0;background:none;text-decoration:underline;padding:0}
+#saran{text-align:center;min-height:24px;font-weight:600;font-size:16px;padding:0 16px}
+.bj{display:block;width:100%;height:100%;object-fit:contain;object-position:50% 0}
 #filters{display:grid;gap:10px}#filters label{display:flex;align-items:center;gap:12px}#filters select{width:auto;background:var(--dinding)}
 #list{display:grid;grid-template-columns:repeat(3,1fr);margin:0 -20px;row-gap:6px}@media(min-width:560px){#list{grid-template-columns:repeat(4,1fr)}}
-#list>button,#list>div{padding:7px 4px 8px;position:relative;content-visibility:auto;contain-intrinsic-size:auto 170px}#list>button::before,#list>div::before{content:"";position:absolute;inset:11px 0 auto;height:7px;background:var(--besi);z-index:1}#list svg{display:block;width:100%;height:132px}#list span{display:block;font-size:15px;line-height:1.2;padding:4px 4px 0}#list>p{grid-column:1/-1;padding:8px 20px}
+#list>button,#list>div{padding:7px 4px 8px;position:relative;content-visibility:auto;contain-intrinsic-size:auto 170px}#list>button::before,#list>div::before{content:"";position:absolute;inset:11px 0 auto;height:7px;background:var(--besi);z-index:1}#list :is(svg,.bj){display:block;width:100%;height:136px}#list span{display:block;font-size:15px;line-height:1.2;padding:4px 4px 0}#list>p{grid-column:1/-1;padding:8px 20px}
 .lembar{background:var(--kertas);padding:20px;box-shadow:0 8px 14px -8px #16302a88;display:grid;gap:12px;justify-items:start}.lembar dl{width:100%;margin:0}.lembar dl div:first-child{border:0}#body img{height:150px;border-radius:3px;display:block}
 /* Kamera */
 #live,#snap{width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;background:var(--tinta);color:#fff;overflow:hidden}#live[open],#snap[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
 #live :focus-visible,#snap :focus-visible{outline-color:var(--tag)}
 .bar{display:flex;gap:12px;align-items:center;justify-content:space-between;padding:calc(8px + env(safe-area-inset-top)) 16px 8px}.stage{position:relative;overflow:hidden;background:#0c1c18}
-#view,#cam0,#pic{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}#cam0{transform:scaleX(-1)}#view{pointer-events:none;opacity:0}
+#view,#cam0{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}#cam0{transform:scaleX(-1)}#view{pointer-events:none;opacity:0}
 #over{position:absolute;inset:auto 16px 16px;display:grid;gap:10px;justify-items:center;text-align:center}#lmsg:not(:empty){background:var(--kertas);color:var(--tinta);padding:10px 14px}#over .row{display:flex;gap:10px}#over button{background:var(--tag);color:var(--tinta);border-radius:3px;padding:12px 16px}
 .foot{padding:10px 16px calc(12px + env(safe-area-inset-bottom));display:grid;gap:8px}.foot label{display:flex;align-items:center;gap:12px}#size{flex:1;min-height:32px;accent-color:var(--tag)}
 #rack{display:flex;gap:10px;overflow-x:auto;padding:4px;scrollbar-width:none}#rack button{flex:none;width:66px;height:72px;padding:4px;background:var(--dinding);border-radius:3px}#rack button[aria-pressed=true]{outline:4px solid var(--tag);outline-offset:0}#rack svg{width:100%;height:100%;display:block}
 #sv{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}#frame{position:absolute;inset:0;margin:auto;width:min(86%,52vh);aspect-ratio:1;border:3px solid var(--tag);box-shadow:0 0 0 100vmax #16302a80;pointer-events:none}#smsg{position:absolute;inset:auto 16px 12px;text-align:center;font-weight:600;text-shadow:0 1px 6px #000}
-#sk{margin:0 -16px;padding:2px 16px 4px}#sk [aria-pressed=true]{box-shadow:inset 0 -3px var(--tag)}.shoot{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}.shoot>:last-child{justify-self:end}
-#sprev{width:70px;height:78px;background:var(--dinding);border-radius:3px;padding:4px}#sprev svg{width:100%;height:100%;display:block}
+.shoot{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}.shoot>:last-child{justify-self:end}
+#sprev{width:70px;height:78px;background:var(--dinding);border-radius:3px;padding:4px}#sprev :is(svg,.bj){width:100%;height:100%;display:block}
 #shut{width:78px;height:78px;border-radius:50%;background:var(--tag);border:6px solid var(--tinta);box-shadow:0 0 0 4px var(--tag)}#shut:active{background:#fff}#shut:disabled{opacity:.4}
 .flash{animation:flash .25s}@keyframes flash{from{opacity:.1}}
 @media(prefers-reduced-motion:reduce){*,::after{animation:none!important;transition:none!important}}
@@ -77,7 +80,7 @@ label{font-weight:600;font-size:16px}form label{display:grid;gap:4px;align-conte
 <section id="pilih" data-tab="pilih" aria-label="Pilih outfit">
 <div class="geser" id="occ" role="group" aria-label="Mau ke mana?"></div>
 <div id="rels"><div class="rel"><div id="ra" role="group" aria-label="Atasan"></div><p id="ran"></p></div><div class="rel"><div id="rb" role="group" aria-label="Bawahan"></div><p id="rbn"></p></div></div>
-<button id="tag"></button>
+<p id="saran" role="status"></p><button id="tag"></button>
 <div class="kaki"><button class="biasa" id="cari">Cariin outfit</button><button class="biasa" id="mlive">Coba live</button><button class="biasa" id="mulai" hidden>Foto baju pertama</button></div>
 </section>
 <section class="hal" data-tab="lemari" hidden>
@@ -115,16 +118,15 @@ label{font-weight:600;font-size:16px}form label{display:grid;gap:4px;align-conte
 <dialog id="snap" aria-labelledby="st">
 <div class="bar"><h3 id="st">Foto baju</h3><button id="sx" type="button" class="tipis">Selesai</button></div>
 <div class="stage"><video id="sv" playsinline muted></video><div id="frame"></div><p id="smsg" role="status"></p></div>
-<div class="foot"><div class="geser" id="sk" role="group" aria-label="Jenis baju"></div>
-<div class="shoot"><div id="sprev"></div><button id="shut" type="button" aria-label="Jepret"></button><button id="sundo" type="button" class="tipis" hidden>Hapus tadi</button></div></div>
+<div class="foot"><div class="shoot"><div id="sprev"></div><button id="shut" type="button" aria-label="Jepret"></button><button id="sundo" type="button" class="tipis" hidden>Hapus tadi</button></div></div>
 </dialog>
 <dialog id="live" aria-labelledby="lname">
 <div class="bar"><h3 id="lname"></h3><button id="lx" type="button" class="tipis">Tutup</button></div>
-<div class="stage"><video id="cam0" playsinline muted></video><img id="pic" alt="" hidden><canvas id="view" aria-label="Cermin live"></canvas>
+<div class="stage"><video id="cam0" playsinline muted></video><canvas id="view" aria-label="Cermin live"></canvas>
 <div id="over"><p id="lmsg" role="status"></p><div class="row"><button id="bkam" type="button"  hidden>Nyalain kamera</button><button id="bfoto" type="button" hidden>Pakai foto badan</button></div></div></div>
 <div class="foot"><div id="rack" role="group" aria-label="Pilih atasan"></div>
 <label for="size">Ukuran<input id="size" type="range" min="0.8" max="1.5" step="0.05" value="1"></label>
-<p class="kecil">Simulasi gaya, baru atasan. Bagian yang ketutup lipatan itu tebakan. Video diproses di perangkat ini, nggak dikirim.</p></div>
+<p class="kecil">Paling bagus kalau lu pakai kaos polos yang pas badan, di tempat terang. Video diproses di HP ini, nggak dikirim.</p></div>
 </dialog>
 <dialog id="dlg" aria-labelledby="dt"><form id="ed">
 <h3 id="dt">Detail baju</h3>
@@ -139,5 +141,5 @@ label{font-weight:600;font-size:16px}form label{display:grid;gap:4px;align-conte
 <label class="wide">Tingkat formal<select id="e-formal"><option value="1">1, buat di rumah</option><option value="2">2, santai</option><option value="3">3, smart casual</option><option value="4">4, rapi</option><option value="5">5, formal</option></select></label>
 <div class="baris wide"><button class="kunci" type="submit">Simpan</button><button type="button" id="ecancel" class="tipis">Tutup</button><button type="button" id="edel" class="tipis">Hapus baju</button></div>
 </form></dialog>
-<script src="live.js?v=5"></script><script src="rating.js?v=5"></script><script src="baju.js?v=5"></script><script src="app.js?v=5"></script>
+<script src="kain.js?v=18"></script><script src="tebak.js?v=18"></script><script src="live.js?v=18"></script><script src="rating.js?v=18"></script><script src="baju.js?v=18"></script><script src="app.js?v=18"></script>
 </body></html>

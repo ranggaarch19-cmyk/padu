@@ -1,183 +1,221 @@
-// Coba live: video tampil langsung, pelacak badan (MoveNet) jalan terpisah, baju digambar WebGL di lapisan atas.
-// Live.open(atasan, id, fotoBadan, {dada, pinggang}) membuka dialog #live. Live.full(id) opsional: foto ukuran penuh.
+// Coba live: pose (MoveNet) + bentuk baju dan kulit (MediaPipe) + WebGL.
+// Video ditampilin sedikit telat, pas dengan momen yang udah selesai dibaca, jadi baju dan badan selalu barengan.
+// Live.open(atasan, id, fotoBadan, {dada, pinggang}) membuka dialog #live.
 window.Live=(()=>{
 const $=i=>document.getElementById(i),mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 const add=(p,q,k=1)=>({x:p.x+q.x*k,y:p.y+q.y*k}),sub=(p,q)=>({x:p.x-q.x,y:p.y-q.y}),mix=(p,q,t)=>({x:p.x+(q.x-p.x)*t,y:p.y+(q.y-p.y)*t}),len=p=>Math.hypot(p.x,p.y),unit=p=>{const l=len(p)||1;return{x:p.x/l,y:p.y/l}};
 const image=s=>new Promise((ok,no)=>{const i=new Image;i.onload=()=>ok(i);i.onerror=()=>no(Error('gambar'));i.src=s});
 const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 const script=s=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=s;e.onload=ok;e.onerror=()=>{e.remove();no(Error('mesin'))};document.head.append(e)});
-let model,loading,stream=null,run=0,items=[],cur=null,tex=null,lum=.6,bodyImg='',shape={dada:1,pinggang:1};
-const small=mk(192,192),sx=small.getContext('2d'),lit=mk(24,24),litx=lit.getContext('2d',{willReadFrequently:true});
+const MP='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21',SEG='https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite';
+let model,seg=null,loading,stream=null,run=0,items=[],cur=null,tex=null,bodyImg='',shape={dada:1,pinggang:1};
+const say=t=>{if($('lmsg').textContent!==t)$('lmsg').textContent=t};
+const small=mk(192,192),sx=small.getContext('2d'),mid=mk(256,256),mx=mid.getContext('2d'),tiny=mk(32,32),tx=tiny.getContext('2d',{willReadFrequently:true});
 
 function engine(){return loading??=(async()=>{
- if(!window.tf)await script('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.es2017.min.js');
- await tf.ready();
- model=await tf.loadGraphModel('movenet/model.json',{onProgress:p=>say(`Nyiapin pelacak badan ${Math.round(p*100)}%`)});
- say('Sebentar, lagi pemanasan...');await infer(); // kompilasi shader di awal, bukan pas lagi gerak
+ say('Nyiapin pelacak badan. Pertama kali agak lama, sekitar 25 MB.');
+ const pm=(async()=>{if(!window.tf)await script('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.es2017.min.js');await tf.ready();model=await tf.loadGraphModel('movenet/model.json')})();
+ const ps=(async()=>{const m=await import(MP+'/vision_bundle.mjs'),fs=await m.FilesetResolver.forVisionTasks(MP+'/wasm');
+  for(const delegate of['GPU','CPU'])try{const s=await m.ImageSegmenter.createFromOptions(fs,{baseOptions:{modelAssetPath:SEG,delegate},runningMode:'VIDEO',outputCategoryMask:true,outputConfidenceMasks:false});mx.fillStyle='#777';mx.fillRect(0,0,256,256);seg=s;kelas(performance.now());Live.seg=delegate;return}catch(e){seg=null}
+ })().catch(()=>{}); // tanpa ini masih jalan, cuma pakai titik sendi
+ await Promise.all([pm,ps]);say('Sebentar, lagi pemanasan...');await infer();
 })().catch(e=>{loading=null;throw e})}
-const say=t=>{$('lmsg').textContent=t};
 
-// Potong logo dari foto, buang warna kain di sekelilingnya.
-async function logo(g){
- const l=g.logo;if(!l)return null;
- const im=await image((await Live.full?.(g.id))||g.img),w=Math.max(4,l.w*im.width|0),h=Math.max(4,l.h*im.height|0),c=mk(w,h),x=c.getContext('2d',{willReadFrequently:true});
- x.drawImage(im,l.x*im.width,l.y*im.height,w,h,0,0,w,h);
- const d=x.getImageData(0,0,w,h),a=d.data,edge=[[],[],[]];
- for(let i=0;i<w;i++)for(let k=0;k<3;k++)edge[k].push(a[i*4+k]);
- const keys=[edge.map(e=>e.sort((p,q)=>p-q)[e.length>>1]),rgb(g.color)];if(g.pat==='garis'||g.pat==='kotak')keys.push(rgb(g.accent));
- for(let i=0;i<a.length;i+=4){const m=Math.min(...keys.map(k=>Math.hypot(a[i]-k[0],a[i+1]-k[1],a[i+2]-k[2])));a[i+3]=255*Math.min(1,Math.max(0,(m-45)/40))}
- x.putImageData(d,0,0);return c}
-
-function cloth(g,w,h,scale){
- const c=mk(w,h),x=c.getContext('2d'),gap=(g.gap||.1)*h*scale;x.fillStyle=g.color;x.fillRect(0,0,w,h);x.fillStyle=g.accent;
- if(g.pat==='garis')for(let y=gap*.6;y<h;y+=gap)x.fillRect(0,y,w,gap*.23);
- if(g.pat==='kotak'){x.globalAlpha=.55;for(let y=0;y<h;y+=gap)x.fillRect(0,y,w,gap*.18);for(let i=0;i<w;i+=gap)x.fillRect(i,0,gap*.18,h);x.globalAlpha=1}
+// ---------- Tekstur baju ----------
+const polosan=(g,w,h,im)=>{const c=mk(w,h);Kain.isi(c.getContext('2d'),g,w,h,540,im);return c}; // 540 = lebar badan, jadi motifnya seukuran di semua bagian
+function lipat(c,kuat){const x=c.getContext('2d'),w=c.width,h=c.height,f=mk(24,30),y=f.getContext('2d');y.lineCap='round';
+ for(const[a,b,e,g]of[[3,7,8,13],[21,7,16,13],[4,19,9,23],[20,18,15,23]])for(const[o,col]of[[0,`rgba(0,0,0,${.12*kuat})`],[1.6,`rgba(255,255,255,${.07*kuat})`]]){y.strokeStyle=col;y.lineWidth=1.5;y.beginPath();y.moveTo(a,b+o);y.quadraticCurveTo((a+e)/2,(b+g)/2+1.5+o,e,g+o);y.stroke()}
+ x.imageSmoothingQuality='high';x.drawImage(f,0,0,w,h);x.fillStyle='rgba(0,0,0,.16)';x.fillRect(0,h*.965,w,h*.004);return c}
+function jahitan(c,g){const x=c.getContext('2d'),w=c.width,h=c.height,L=p=>{x.beginPath();p.forEach(([a,b],i)=>x[i?'lineTo':'moveTo'](a*w,b*h));x.stroke()};
+ if(g.kind==='denimjk'){x.setLineDash([7,4]);x.lineWidth=2.5;x.strokeStyle='#d39a4a';for(const m of[0,1]){const X=v=>m?1-v:v;L([[X(0),.3],[X(.46),.3]]);L([[X(.14),.31],[X(.24),1]]);L([[X(.4),.31],[X(.34),1]])}x.setLineDash([]);
+  for(const m of[0,1]){const X=m?.6:.16;x.fillStyle='rgba(0,0,0,.12)';x.fillRect(X*w,.31*h,.24*w,.17*h);x.strokeStyle='#d39a4a';x.lineWidth=2;x.strokeRect(X*w,.31*h,.24*w,.17*h);x.beginPath();x.moveTo(X*w,.31*h);x.lineTo((X+.12)*w,.375*h);x.lineTo((X+.24)*w,.31*h);x.stroke();x.fillStyle='#c9a26a';x.beginPath();x.arc((X+.12)*w,.362*h,5,0,7);x.fill()}}
+ if(g.kind==='jaket'){x.lineWidth=4;x.strokeStyle='rgba(0,0,0,.35)';L([[.14,.66],[.27,.84]]);L([[.86,.66],[.73,.84]])}
+ if(['sweater','jaket','halfzip','denimjk'].includes(g.kind)){x.fillStyle='rgba(0,0,0,.17)';x.fillRect(0,h*.93,w,h*.07);if(g.kind==='sweater'){x.fillStyle='rgba(255,255,255,.06)';for(let i=0;i<w;i+=8)x.fillRect(i,h*.93,3,h*.07)}}return c}
+// Jalur tengah: resleting, kancing, atau belahan kerah polo
+function jalur(g){const k={polo:'polo',kemeja:'kancing',denimjk:'logam',jaket:'zip',halfzip:'zip'}[g.kind];if(!k)return null;
+ const w=48,h=k==='polo'?120:480,c=mk(w,h),x=c.getContext('2d');x.fillStyle=g.color;x.fillRect(0,0,w,h);const gelap=rgb(g.color).reduce((a,b)=>a+b)<200;
+ if(k==='zip'){x.fillStyle='rgba(0,0,0,.35)';x.fillRect(12,0,24,h);x.fillStyle=gelap?'#8d9196':'#5e6368';for(let y=0;y<h;y+=7)x.fillRect(y%14?19:23,y,7,4);x.fillStyle='#b9bdc2';x.fillRect(18,g.kind==='halfzip'?h-40:8,12,30)}
+ else{x.fillStyle=gelap?'rgba(255,255,255,.07)':'rgba(0,0,0,.05)';x.fillRect(0,0,w,h);x.strokeStyle=k==='logam'?'#d39a4a':gelap?'rgba(255,255,255,.25)':'rgba(0,0,0,.28)';x.lineWidth=2;x.strokeRect(3,-4,w-6,h+(k==='polo'?0:8));const n=k==='polo'?2:6;for(let i=0;i<n;i++){const y=h*(i+.5)/n;x.fillStyle=k==='logam'?'#c9a26a':gelap?'#d8d8d8':'#fff';x.beginPath();x.arc(w/2,y,k==='logam'?9:6,0,7);x.fill();x.strokeStyle='rgba(0,0,0,.4)';x.lineWidth=1.5;x.stroke()}}
  return c}
-function shade(c,torso){
- const x=c.getContext('2d'),w=c.width,h=c.height,s=x.createLinearGradient(0,0,w,0);
- for(let i=0;i<=12;i++){const u=i/12,d=Math.abs(u-.46)*2,v=.06-.36*d**2.4;s.addColorStop(u,v>0?`rgba(255,255,255,${v})`:`rgba(0,0,0,${-v})`)}
- x.fillStyle=s;x.fillRect(0,0,w,h);
- if(torso){ // lipatan halus: digambar kecil lalu dibesarin supaya buram alami
-  const f=mk(24,30),y=f.getContext('2d');y.lineCap='round';
-  for(const[a,b,e,g]of[[3,7,8,13],[21,7,16,13],[4,19,10,24],[20,18,14,24],[8,27,15,25]])for(const[o,col]of[[0,'rgba(0,0,0,.1)'],[1.6,'rgba(255,255,255,.055)']]){y.strokeStyle=col;y.lineWidth=1.5;y.beginPath();y.moveTo(a,b+o);y.quadraticCurveTo((a+e)/2,(b+g)/2+1.5+o,e,g+o);y.stroke()}
-  x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';x.drawImage(f,0,0,w,h)}
- x.fillStyle='rgba(0,0,0,.16)';x.fillRect(0,h*.965,w,h*.004);return c}
 async function build(g){
- const W=540,H=660,t=cloth(g,W,H,1),plain=shade(cloth(g,W,H,1),true),l=await logo(g).catch(()=>null);
- if(l){const w=(g.logo.s||.16)*W,h=w*l.height/l.width;t.getContext('2d').drawImage(l,(g.logo.u??.5)*W-w/2,(g.logo.v??.35)*H-h/2,w,h)}
- return{front:shade(t,true),back:plain,sleeve:shade(cloth(g,200,320,2),false)}}
-async function wear(id){cur=items.find(x=>x.id===id)||items[0];thumbs();const g=cur,t=await build(g);if(cur!==g)return;for(const k in t)t[k]=gpuTex(t[k]);if(tex)for(const k in tex)G?.gl.deleteTexture(tex[k]);tex=t}
+ const W=540,H=660,im=g.kain?await Kain.gambar(g.kain).catch(()=>null):null,t=jahitan(polosan(g,W,H,im),g),plain=lipat(polosan(g,W,H,im),1);
+ if(g.cap){const l=await Kain.gambar(g.cap.img).catch(()=>null);if(l){const w=g.cap.s*W,h=w*g.cap.ar;t.getContext('2d').drawImage(l,g.cap.u*W-w/2,g.cap.v*H-h/2,w,h)}}
+ const sh=g.len==='panjang'?580:220,s=polosan(g,210,sh,im);{const x=s.getContext('2d');x.fillStyle='rgba(0,0,0,.18)';x.fillRect(0,sh-(g.len==='panjang'&&g.kind!=='kaos'?34:13),210,2.5)}
+ const o={front:lipat(t,1),back:plain,sleeve:s,jalur:jalur(g)};return o}
+async function wear(id){cur=items.find(x=>x.id===id)||items[0];thumbs();const g=cur,t=await build(g);if(cur!==g)return;for(const k in t)t[k]=t[k]&&gpuTex(t[k]);if(tex)for(const k in tex)if(tex[k])G?.gl.deleteTexture(tex[k]);tex=t}
 
 // ---------- WebGL ----------
 let G=null;
+const VS='attribute vec4 p;attribute vec2 q;uniform vec2 r;varying vec2 uv,sp,k;void main(){uv=p.zw;k=q;sp=p.xy/r;gl_Position=vec4(sp.x*2.-1.,1.-sp.y*2.,0.,1.);}';
+const FS=`precision highp float;varying vec2 uv,sp,k;uniform sampler2D t,f,m;uniform vec4 c,mp;uniform vec3 tone;uniform vec2 px;uniform float mode,tx,mir,avg,kuat,bare;
+vec2 cam(vec2 s){return vec2(mir>.5?1.-s.x:s.x,s.y);}
+vec4 kls(vec2 s,float r){vec2 a=cam(mp.xy+(s-mp.zw)*px.y),o=vec2(r/256.,0.);return(texture2D(m,a)*2.+texture2D(m,a+o)+texture2D(m,a-o)+texture2D(m,a+o.yx)+texture2D(m,a-o.yx))/6.;}
+float lm(vec2 s){return dot(texture2D(f,cam(s)).rgb,vec3(.3,.59,.11));}
+void main(){
+ if(mode<.5){gl_FragColor=vec4(texture2D(f,cam(sp)).rgb,1.);return;}
+ vec4 a=kls(sp,1.3);float cl=smoothstep(.32,.68,a.r),hf=smoothstep(.35,.7,a.b),al;
+ vec4 w=kls(sp,4.);float org=smoothstep(.12,.45,w.r+w.g);
+ if(mode<1.5)al=cl*k.x;                                   // badan dilebarin, dipotong pas bentuk baju asli
+ else if(mode<2.5)al=max(cl*(1.-bare),max(k.x,0.)*org);  // lengan: nutup lengan asli, plus sampai ujung lengan baju baru
+ else if(mode<3.5)al=k.x*mix(cl,org,bare);                 // badan inti
+ else al=k.x*(1.-hf)*mix(1.,org,.8);                       // kerah, kancing, resleting
+ vec3 b=mix(c.rgb,texture2D(t,uv).rgb,tx);
+ // Lipatan asli: terang gelap baju yang lagi dipakai, dibanding rata-ratanya
+ float o=.011;float l=(lm(sp)*2.+lm(sp+vec2(o,0.))+lm(sp-vec2(o,0.))+lm(sp+vec2(0.,o))+lm(sp-vec2(0.,o)))/6.;
+ float e=l/avg-1.;e=e/(1.+2.5*e*e);  // sablon yang kontras diredam, lipatan halus tetap ikut
+ float g=1.+clamp(e,-.4,.16)*kuat*cl;
+ al*=c.a;gl_FragColor=vec4(min(b*tone*g*k.y,1.)*al,al);}`;
 function gpu(){
  if(G)return G;
- const o={alpha:true,premultipliedAlpha:true,antialias:true},c=$('view'),gl=c.getContext('webgl2',o)||c.getContext('webgl',o);if(!gl)throw Error('webgl');
- const sh=(t,src)=>{const s=gl.createShader(t);gl.shaderSource(s,src);gl.compileShader(s);return s},p=gl.createProgram();
- gl.attachShader(p,sh(gl.VERTEX_SHADER,'attribute vec4 p;attribute vec2 q;uniform vec2 r;varying vec2 uv,sp;varying vec2 k;void main(){uv=p.zw;k=q;sp=p.xy/r;gl_Position=vec4(sp.x*2.-1.,1.-sp.y*2.,0.,1.);}'));
- gl.attachShader(p,sh(gl.FRAGMENT_SHADER,'precision mediump float;varying vec2 uv,sp;varying vec2 k;uniform sampler2D t,l;uniform vec4 c;uniform float m,d;void main(){vec3 b=mix(c.rgb,texture2D(t,uv).rgb,m);float g=.68+.64*texture2D(l,sp).r;float a=c.a*k.x;gl_FragColor=vec4(min(b*g*d*k.y,1.)*a,a);}'));
- gl.linkProgram(p);gl.useProgram(p);
- const u={};for(const n of['r','t','l','c','m','d'])u[n]=gl.getUniformLocation(p,n);
+ const o={alpha:false,antialias:true,powerPreference:'high-performance'},c=$('view'),gl=c.getContext('webgl2',o)||c.getContext('webgl',o);if(!gl)throw Error('webgl');
+ const sh=(t,src)=>{const s=gl.createShader(t);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(s));return s},p=gl.createProgram();
+ gl.attachShader(p,sh(gl.VERTEX_SHADER,VS));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(p);gl.useProgram(p);
+ const u={};for(const n of['r','t','f','m','c','mp','tone','px','mode','tx','mir','avg','kuat','bare'])u[n]=gl.getUniformLocation(p,n);
  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());
  const P=gl.getAttribLocation(p,'p'),Q=gl.getAttribLocation(p,'q');gl.enableVertexAttribArray(P);gl.enableVertexAttribArray(Q);gl.vertexAttribPointer(P,4,gl.FLOAT,false,24,0);gl.vertexAttribPointer(Q,2,gl.FLOAT,false,24,16);
- gl.uniform1i(u.t,0);gl.uniform1i(u.l,1);gl.enable(gl.BLEND);
- G={gl,u};litx.fillStyle='#808080';litx.fillRect(0,0,24,24);G.light=gpuTex(lit);return G}
-function gpuTex(c,old){const{gl}=gpu(),t=old||gl.createTexture();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);
- for(const[k,v]of[[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE],[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR]])gl.texParameteri(gl.TEXTURE_2D,k,v);return t}
-// Kisi titik: P(u,v) posisi, A(u,v) keburaman pinggir, S(u,v) gelap terang. fill: tekstur atau [r,g,b,a].
-function grid(us,vs,P,A,S,fill,mode){
+ gl.uniform1i(u.t,0);gl.uniform1i(u.f,1);gl.uniform1i(u.m,2);G={gl,u};const z=mk(1,1);G.kosong=gpuTex(z);return G}
+function gpuTex(c,old,w,h){const{gl}=G||gpu(),t=old||gl.createTexture();gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,t);
+ if(w)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,c);else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);
+ if(!old)for(const[k,v]of[[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE],[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR]])gl.texParameteri(gl.TEXTURE_2D,k,v);return t}
+// Kisi titik: P posisi, A bobot inti, S gelap terang, V koordinat tekstur (bawaan u,v).
+function grid(us,vs,P,A,S,fill,mode,V){
  const{gl,u}=G,n=us.length,m=vs.length,d=new Float32Array(n*m*6),ix=new Uint16Array((n-1)*(m-1)*6);let i=0,j=0;
- for(const v of vs)for(const q of us){const p=P(q,v);d[i++]=p.x;d[i++]=p.y;d[i++]=q;d[i++]=v;d[i++]=A?A(q,v):1;d[i++]=S?S(q,v):1}
+ for(const v of vs)for(const q of us){const p=P(q,v),z=V?V(q,v):[q,v];d[i++]=p.x;d[i++]=p.y;d[i++]=z[0];d[i++]=z[1];d[i++]=A?A(q,v):1;d[i++]=S?S(q,v):1}
  for(let y=0;y<m-1;y++)for(let x=0;x<n-1;x++){const a=y*n+x;ix[j++]=a;ix[j++]=a+1;ix[j++]=a+n;ix[j++]=a+1;ix[j++]=a+n+1;ix[j++]=a+n}
- const B={over:[gl.ONE,gl.ONE_MINUS_SRC_ALPHA],hole:[gl.ZERO,gl.ONE_MINUS_SRC_ALPHA],under:[gl.ONE_MINUS_DST_ALPHA,gl.ONE],atop:[gl.DST_ALPHA,gl.ONE_MINUS_SRC_ALPHA]}[mode];gl.blendFunc(B[0],B[1]);
- const col=Array.isArray(fill);gl.uniform1f(u.m,col?0:1);gl.uniform4fv(u.c,col?fill:[1,1,1,1]);if(!col){gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,fill)}
+ const col=Array.isArray(fill);gl.uniform1f(u.mode,mode);gl.uniform1f(u.tx,col?0:1);gl.uniform4fv(u.c,col?fill:[1,1,1,1]);if(!col){gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,fill)}
  gl.bufferData(gl.ARRAY_BUFFER,d,gl.STREAM_DRAW);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,ix,gl.STREAM_DRAW);gl.drawElements(gl.TRIANGLES,ix.length,gl.UNSIGNED_SHORT,0)}
 const steps=n=>Array.from({length:n+1},(_,i)=>i/n),ease=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)};
-const US=[0,.035,.1,.2,.32,.44,.56,.68,.8,.9,.965,1],fine=n=>[...steps(n).slice(0,-1),.99,1],VS=fine(18),RIB=[0,.22,.5,.78,1],soft=q=>q===0||q===1?0:1;
-// Kurva mulus lewat titik-titik sendi
+const fine=n=>[...steps(n).slice(0,-1),.99,1],VSS=fine(16),RIB=[0,.2,.5,.8,1],soft=q=>q<=0||q>=1?0:1;
+const INTI=[0,.035,.1,.2,.32,.44,.56,.68,.8,.9,.965,1],LEBAR=[-.55,-.3,-.12,...INTI.slice(1,-1),1.12,1.3,1.55];
 function spline(p){const n=p.length-1,g=i=>p[Math.min(n,Math.max(0,i))];return t=>{const f=Math.min(n-1e-4,Math.max(0,t*n)),i=f|0,u=f-i,a=g(i-1),b=g(i),c=g(i+1),d=g(i+2),h=k=>.5*(2*b[k]+(c[k]-a[k])*u+(2*a[k]-5*b[k]+4*c[k]-d[k])*u*u+(3*b[k]-a[k]-3*c[k]+d[k])*u*u*u);return{x:h('x'),y:h('y')}}}
 const side=(f,t)=>{const d=unit(sub(f(Math.min(1,t+.03)),f(Math.max(0,t-.03))));return{x:d.y,y:-d.x}};
-const ribbon=(f,w,fill,mode,n=12)=>grid(RIB,steps(n),(q,t)=>add(f(t),side(f,t),(q-.5)*w),soft,null,fill,mode);
-const K=[0,0,0,1];let hem=null;
+const ribbon=(f,w,fill,n=12,A)=>grid(RIB,steps(n),(q,t)=>add(f(t),side(f,t),(q-.5)*(typeof w==='function'?w(t):w)),A||soft,null,fill,4);
+let hem=null;
 
-function dress(k,W,H,dt){
- const{gl,u}=gpu(),cv=$('view'),r=Math.min(1,800/Math.max(W,H)),cw=Math.round(W*r),ch=Math.round(H*r);
+// Kerangka badan dari titik sendi
+function badan(k){
+ const front=k.mirror?k[5].x<k[6].x:k[5].x>k[6].x,L=k[5].x<k[6].x?[5,7,9]:[6,8,10],R=L[0]===5?[6,8,10]:[5,7,9],A=k[L[0]],B=k[R[0]],sm=mix(A,B,.5),sw=len(sub(B,A)),hipOk=k[11].s>.25&&k[12].s>.25;
+ let across=unit(sub(B,A)),down={x:-across.y,y:across.x},hm=hipOk?mix(k[11],k[12],.5):add(sm,down,sw*1.45);if(len(sub(hm,sm))<sw*.6)hm=add(sm,down,sw*1.45);
+ down=unit(sub(hm,sm));const tl=len(sub(hm,sm));return{front,L,R,sm,sw,across,down,hm,tl,U:Math.max(sw,tl*.55),hip:hipOk?len(sub(k[11],k[12])):0,c:mix(sm,hm,.4)}}
+
+// fr: {tex,w,h} gambar kamera; ms: {tex,b,neck,bare,avg,lum,tint} hasil baca bentuk
+function dress(fr,k,ms,mir,dt){
+ const{gl,u}=gpu(),cv=$('view'),W=fr.w,H=fr.h,r=Math.min(1,960/Math.max(W,H)),cw=Math.round(W*r),ch=Math.round(H*r);
  if(cv.width!==cw||cv.height!==ch){cv.width=cw;cv.height=ch}
- gl.viewport(0,0,cw,ch);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);if(!k||!tex)return;
- gl.uniform2f(u.r,W,H);gl.uniform1f(u.d,1-Math.min(.5,Math.max(0,.55-lum)*.9));gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,G.light);
- // Tampak depan: bahu kiri orang (5) ada di sisi kanan gambar, kecuali kamera di-mirror.
- const front=k.mirror?k[5].x<k[6].x:k[5].x>k[6].x,L=k[5].x<k[6].x?[5,7,9]:[6,8,10],R=L[0]===5?[6,8,10]:[5,7,9];
- const A=k[L[0]],B=k[R[0]],sm=mix(A,B,.5),sw=len(sub(B,A)),hipOk=k[11].s>.25&&k[12].s>.25;
- let across=unit(sub(B,A)),down={x:-across.y,y:across.x},hm=hipOk?mix(k[11],k[12],.5):add(sm,down,sw*1.45);
- if(len(sub(hm,sm))<sw*.6)hm=add(sm,down,sw*1.45);
- down=unit(sub(hm,sm));const tl=len(sub(hm,sm)),U=Math.max(sw,tl*.55),z=1.08*$('size').value,fit=({slim:.05,regular:.12,loose:.22}[cur.fit]??.12);
- // Ujung baju ikut badan lewat pegas, jadi kainnya berayun sedikit waktu gerak.
+ gl.viewport(0,0,cw,ch);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,fr.tex);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,ms?.tex||G.kosong);
+ gl.uniform2f(u.r,W,H);gl.uniform1f(u.mir,mir?1:0);gl.disable(gl.BLEND);grid([0,1],[0,1],(q,v)=>({x:q*W,y:v*H}),null,null,[1,1,1,1],0);
+ if(!k||!tex)return;gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+ const b=badan(k),{sm,sw,across,down,hm,tl,U,front,L,R}=b,z=1.04*$('size').value,fit=({slim:.05,regular:.1,loose:.18}[cur.fit]??.1),bare=ms?.bare??1,long_=cur.len==='panjang';
+ // Peta bentuk digeser ngikutin badan kalau umurnya beda dari gambar yang ditampilin
+ const mb=ms?.b||b,sk=Math.min(1.25,Math.max(.8,mb.U/U));gl.uniform4f(u.mp,mb.c.x/W,mb.c.y/H,b.c.x/W,b.c.y/H);gl.uniform2f(u.px,0,sk);
+ const lu=ms?.lum??.5,ti=ms?.tint||[1,1,1],d=Math.min(.94,.18+lu*1.35);gl.uniform3f(u.tone,d*ti[0],d*ti[1],d*ti[2]);const av=ms?.avg??.4;gl.uniform1f(u.avg,Math.max(.03,av));gl.uniform1f(u.kuat,bare?0:.8*ease(.03,.16,av));gl.uniform1f(u.bare,bare);
  if(!hem||!dt||len(sub(hem.p,hm))>U)hem={p:hm,v:{x:0,y:0}};
  else for(let i=0;i<2;i++){const h=Math.min(.05,dt)/2;hem.v=add(hem.v,add({x:(hm.x-hem.p.x)*190,y:(hm.y-hem.p.y)*190},hem.v,-17),h);hem.p=add(hem.p,hem.v,h)}
- let sway=sub(hem.p,hm);const sl=len(sway),mx=U*(.05+fit*.5);if(sl>mx)sway={x:sway.x*mx/sl,y:sway.y*mx/sl};
- const hw=Math.max(hipOk?len(sub(k[11],k[12])):0,sw*.62)/2,a0=sw/2+U*.12*z,b0=(sw/2+U*.05*z)*(1+(shape.dada-1)*.6),h0=(hw+U*(.13+fit)*z)*shape.pinggang,half=v=>v<.3?a0+(b0-a0)*ease(0,.3,v):b0+(h0-b0)*ease(.2,1,v);
- const top=add(sm,down,-U*.07),long=(tl*1.17+U*.07)*(.75+.25*z);
- const P=(q,v)=>{const s=2*q-1,t=Math.abs(s),rise=Math.pow(1-t,.75)*U*.2*Math.max(0,1-v*3.2)-U*.035*ease(.75,1,t)*Math.max(0,1-v*6),sag=v>.8?U*.03*(1-s*s)*(v-.8)*5:0;return add(add(add(top,down,v*long-rise+sag),across,s*half(v)),sway,v*v)};
- grid(US,VS,P,(q,v)=>soft(q)*(v===1?0:1),null,front?tex.front:tex.back,'over');
- // Lubang leher
- const nc=add(top,down,-U*.14),nr=Math.min(U*.23,sw*.32),nd=front?U*.2:U*.1,el=(a,f)=>add(add(nc,across,Math.cos(a)*nr*f),down,Math.sin(a)*nd*f);
- grid(steps(28),[0,.9,1],(q,v)=>el(q*Math.PI*2,v*1.04),(q,v)=>v===1?0:1,null,K,'hole');
- grid(RIB,[0,1],(q,v)=>add(add(nc,across,(2*q-1)*nr*1.02),down,-v*U*.45),soft,null,K,'hole');
- const nk=rgb(cur.neck||cur.color).map(v=>v/255),arc=f=>t=>el(.1+t*(Math.PI-.2),f);
- ribbon(arc(1.24),U*.07,[0,0,0,.28],'atop',20);ribbon(arc(1.1),U*.062,[...nk,1],'over',20);
- // Lengan: lengan asli di depan badan tetap kelihatan, lalu lengan baju digambar di atasnya.
+ let sway=sub(hem.p,hm);const sl=len(sway),mx=U*.07;if(sl>mx)sway={x:sway.x*mx/sl,y:sway.y*mx/sl};
+ const hw=Math.max(b.hip,sw*.62)/2,a0=sw/2+U*.12*z,b0=(sw/2+U*.05*z)*(1+(shape.dada-1)*.6),h0=(hw+U*(.13+fit)*z)*shape.pinggang,half=v=>v<.3?a0+(b0-a0)*ease(0,.3,v):b0+(h0-b0)*ease(.2,1,v);
+ const top=add(sm,down,-U*.07),long=(tl*(cur.kind==='jaket'||cur.kind==='denimjk'?1.12:1.17)+U*.07)*(.75+.25*z);
+ const P=(q,v)=>{const s=2*q-1,t=Math.min(1,Math.abs(s)),rise=Math.pow(1-t,.75)*U*.2*Math.max(0,1-v*3.2)-U*.035*ease(.75,1,t)*Math.max(0,1-v*6),sag=v>.8?U*.03*(1-t*t)*(v-.8)*5:0;return add(add(add(top,down,v*long-rise+sag),across,s*half(v)),sway,v*v)};
+ const face=front?tex.front:tex.back,cl=v=>Math.min(1,Math.max(0,v));
+ // 1. Seluruh area baju asli di badan dan bahu
+ if(!bare)grid(LEBAR,[-.22,-.1,...VSS],(q,v)=>v<0?add(P(q,0),down,v*long):P(q,v),(q,v)=>v===1||Math.abs(q-.5)>1?0:1,null,face,1,(q,v)=>[cl(q<0?-q*.5:q>1?1-(q-1)*.5:q),cl(v)]);
+ // 2. Lengan
+ const lengan=[];
  for(const[ids,sd]of[[L,-1],[R,1]]){
-  const S=k[ids[0]],E=k[ids[1]].s>.2?k[ids[1]]:add(add(S,down,U*.75),across,sd*U*.12),okW=k[ids[2]].s>.2,Wr=okW?k[ids[2]]:add(E,sub(E,S),.85),lng=cur.len==='panjang';
-  const end=lng?mix(E,Wr,.94):mix(S,E,.74),hand=add(Wr,sub(Wr,E),.35);
-  if(!lng)ribbon(spline(okW?[end,E,hand]:[end,E]),U*.25,K,'hole');else if(okW)ribbon(spline([end,hand]),U*.25,K,'hole',4);
-  const f=spline(lng?[S,mix(S,E,.5),E,mix(E,Wr,.5),end]:[S,mix(S,end,.5),end]),w1=U*(lng?.12+fit*.2:.2+fit*.3)*z*(1+(shape.dada-1)*.5);
-  // Pangkal lengan nyambung ke ujung bahu dan ketiak, lalu pelan-pelan ngikutin lengan.
-  const out=P(sd<0?.02:.98,.02),pit=P(sd<0?.07:.93,.32),n=side(f,.45),mid=f(.45),sg=len(sub(add(mid,n,w1),out))<len(sub(add(mid,n,-w1),out))?1:-1;
-  const Q=(q,t)=>{const w=w1+(lng?U*.07*(1-t):0),e=add(f(t),side(f,t),sg*w*(1-2*q));return t<.45?mix(mix(out,pit,q),e,ease(0,.45,t)):e};
-  // Lengan masuk ke belakang badan baju, kecuali siku atau tangannya lagi nyilang di depan dada.
-  const inside=p=>{const r=sub(p,top);return Math.abs(r.x*across.x+r.y*across.y)<half(.5)*.75},cross=inside(E)||lng&&okW&&inside(Wr);
-  grid(US,fine(lng?20:12),Q,(q,t)=>soft(q)*(t===1?0:cross?ease(0,.2,t):1),(q,t)=>.86+.14*ease(0,.35,t),tex.sleeve,cross?'over':'under');
-  ribbon(t=>mix(mix(out,pit,t),add(mix(out,pit,.5),across,-sd*U*.03),4*t*(1-t)*.6),U*.07,[0,0,0,.17],'atop',8)}
- return true}
+  const S=k[ids[0]],E=k[ids[1]].s>.2?k[ids[1]]:add(add(S,down,U*.75),across,sd*U*.12),okW=k[ids[2]].s>.2,Wr=okW?k[ids[2]]:add(E,sub(E,S),.85),end=long_?mix(E,Wr,.96):mix(S,E,1.05),uj=long_?1:.69; // uj: ujung lengan baju; lewat dari situ cuma nutup lengan asli yang kepanjangan
+  const f=spline(long_?[S,mix(S,E,.5),E,mix(E,Wr,.5),end]:[S,mix(S,end,.5),end]),w1=U*(long_?.115+fit*.2:.18+fit*.3)*z*(1+(shape.dada-1)*.5);
+  const out=P(sd<0?.02:.98,.02),pit=P(sd<0?.07:.93,.32),n=side(f,.45),m0=f(.45),sg=len(sub(add(m0,n,w1),out))<len(sub(add(m0,n,-w1),out))?1:-1;
+  const Q=(q,t)=>{const w=w1+(long_?U*.06*(1-t):0),e=add(f(t),side(f,t),sg*w*(1-2*q)),i=Math.min(1,Math.max(0,q));return t<.45?mix(add(mix(out,pit,i),side(f,0),sg*w1*(q<0?-2*q:q>1?2-2*q:0)),e,ease(0,.45,t)):e};
+  const inside=p=>{const r=sub(p,top);return Math.abs(r.x*across.x+r.y*across.y)<half(.5)*.75},cross=inside(E)||long_&&okW&&inside(Wr);
+  lengan.push({cross,gambar:()=>{grid([-.45,-.2,...INTI,1.2,1.45],fine(long_?20:12),Q,(q,t)=>q<-.01||q>1.01||t>=uj?-.001:q===0||q===1?0:cross?ease(0,.2,t):1,(q,t)=>(.88+.12*ease(0,.35,t))*(1-.2*Math.pow(Math.abs(2*cl(q)-1),3)),tex.sleeve,2,(q,t)=>[cl(q),Math.min(1,t/uj)]);
+  }})}
+ for(const l of lengan)if(!l.cross)l.gambar();
+ // 3. Badan inti di atas pangkal lengan
+ grid(INTI,VSS,P,(q,v)=>q===0||q===1||v===1?0:1,(q)=>1-.16*Math.pow(Math.abs(2*q-1),4),face,3);
+ for(const sd of[-1,1]){const o=P(sd<0?.03:.97,.03),p=P(sd<0?.07:.93,.3);ribbon(t=>mix(o,p,t),U*.06,[0,0,0,.13],8)}
+ if(front)kerah(P,down,across,U,sm,long,top,ms);
+ for(const l of lengan)if(l.cross)l.gambar()}
 
-// ---------- Pelacak badan ----------
+function kerah(P,down,across,U,sm,long,top,ms){
+ const jenis=cur.kind,c=rgb(cur.neck||cur.color).map(v=>v/255),gelap=c.map(v=>v*.8),nd=Math.min(.42,Math.max(.02,ms?.neck??.1)),bawah=add(sm,down,U*nd),nr=U*.2,naik=U*(nd+.13),el=(a,f)=>add(add(add(bawah,down,-naik),across,Math.cos(a)*nr*f),down,Math.sin(a)*naik*f+(f-1)*U*.0),arc=f=>t=>el(.02+t*(Math.PI-.04),f);
+ // Titik tengah dada di v berapa, supaya jalur mulai persis di bawah leher
+ let v0=.02;for(let i=0;i<24;i++){const p=P(.5,v0),q=sub(p,bawah);if(q.x*down.x+q.y*down.y>=0)break;v0+=.02}
+ if(tex.jalur){const v1=jenis==='polo'?v0+.2:jenis==='halfzip'?v0+.34:.985,w=U*(jenis==='polo'||jenis==='kemeja'?.085:jenis==='denimjk'?.1:.07);grid([0,.12,.88,1],steps(10),(q,t)=>add(P(.5,v0+(v1-v0)*t),across,(q-.5)*w),soft,null,tex.jalur,4)}
+const di=(x,y)=>add(add(bawah,across,x*U),down,y*U);
+ if(['polo','kemeja','denimjk'].includes(jenis))for(const m of[-1,1]){ // dua daun kerah, dari samping leher ke ujung lancip
+  const dlm=t=>di(m*(.205*Math.cos(t*Math.PI/2)+.008),-(nd+.12)*(1-Math.sin(t*Math.PI/2))),luar=t=>di(m*(.285-.125*t+.03*Math.sin(t*Math.PI)),-(nd+.06)+(nd+.19)*t);
+  ribbon(t=>add(luar(t),down,U*.012),U*.05,[0,0,0,.22],10);
+  grid([0,.06,.5,.94,1],[0,.03,...steps(10).slice(1,-1),.97,1],(q,t)=>mix(dlm(t),luar(t),q),(q,t)=>q===1||t===0||t===1?0:1,(q,t)=>.84+.16*q,[...c,1],4);
+  ribbon(luar,U*.014,[0,0,0,.3],10);ribbon(t=>mix(dlm(1),luar(1),t),U*.014,[0,0,0,.35],6)}
+ else if(jenis==='jaket'||jenis==='halfzip'){ribbon(arc(1.0),t=>U*(.12+.03*Math.sin(t*Math.PI)),[...c.map(v=>v*.86+.03),1],20);ribbon(arc(1.3),U*.02,[0,0,0,.3],20);ribbon(arc(.72),U*.02,[0,0,0,.25],20)}
+ else{const w=jenis==='sweater'?.075:.05;ribbon(arc(1.08),U*w,[...(cur.neck?c:gelap),1],20);ribbon(arc(1.08+w*3.2),U*.018,[0,0,0,.22],20)}}
+
+// ---------- Baca badan ----------
 async function infer(){const o=tf.tidy(()=>model.execute(tf.browser.fromPixels(small).toInt().expandDims(0)));try{return await o.data()}finally{o.dispose()}}
-async function pose(src,w,h,mirror){
- const s=192/Math.max(w,h),dw=w*s,dh=h*s,ox=(192-dw)/2,oy=(192-dh)/2;
- sx.fillStyle='#000';sx.fillRect(0,0,192,192);sx.drawImage(src,ox,oy,dw,dh);
- const d=await infer();return Array.from({length:17},(_,i)=>{const x=(d[i*3+1]*192-ox)/s;return{x:mirror?w-x:x,y:(d[i*3]*192-oy)/s,s:d[i*3+2]}})}
-// Cahaya ruangan di badan, dibaca sesekali aja, supaya kainnya ikut gelap terang aslinya.
-function light(src,k,W,H,mirror){
- litx.save();if(mirror){litx.translate(24,0);litx.scale(-1,1)}litx.drawImage(src,0,0,24,24);litx.restore();
- const d=litx.getImageData(0,0,24,24),a=d.data,y=i=>(a[i]*.3+a[i+1]*.59+a[i+2]*.11)/255,p=[5,6,11,12].map(i=>k[i]),x0=Math.min(...p.map(q=>q.x))/W*24|0,x1=Math.max(...p.map(q=>q.x))/W*24|0,y0=Math.min(p[0].y,p[1].y)/H*24|0,y1=Math.max(p[2].y,p[3].y)/H*24|0;
- let t=0,n=0,all=0;for(let j=0;j<24;j++)for(let i=0;i<24;i++){const v=y((j*24+i)*4);all+=v;if(i>=x0&&i<=x1&&j>=y0&&j<=y1){t+=v;n++}}
- lum+=(all/576-lum)*.4;const avg=Math.max(.08,n?t/n:all/576);
- for(let i=0;i<a.length;i+=4){const v=Math.min(1.5,Math.max(.5,y(i)/avg));a[i]=a[i+1]=a[i+2]=127.5*(1+(v-1)*.45);a[i+3]=255}
- litx.putImageData(d,0,0);const s=mk(24,24),q=s.getContext('2d');q.drawImage(lit,0,0,8,8);q.imageSmoothingQuality='high';litx.drawImage(s,0,0,8,8,0,0,24,24);gpu();G.light=gpuTex(lit,G.light)}
+async function pose(w,h,mirror){const s=192/Math.max(w,h),ox=(192-w*s)/2,oy=(192-h*s)/2,d=await infer(),k=Array.from({length:17},(_,i)=>{const x=(d[i*3+1]*192-ox)/s;return{x:mirror?w-x:x,y:(d[i*3]*192-oy)/s,s:d[i*3+2]}});k.mirror=mirror;return k}
+function ambil(src,w,h){const s=192/Math.max(w,h);sx.fillStyle='#000';sx.fillRect(0,0,192,192);sx.drawImage(src,(192-w*s)/2,(192-h*s)/2,w*s,h*s);if(seg)mx.drawImage(src,0,0,256,256)}
+const kat=new Uint8Array(65536),peta=new Uint8Array(262144);
+// 0 latar, 1 rambut, 2 kulit badan, 3 kulit muka, 4 baju, 5 lainnya
+function kelas(t){let ok=false;seg.segmentForVideo(mid,t,r=>{const a=r.categoryMask.getAsUint8Array();if(a.length===65536){kat.set(a);ok=true}});if(!ok)throw Error('peta')}
+let sinar={avg:.4,lum:.5,tint:[1,1,1],neck:.1,bare:0};
+function bentuk(k,W,H,mir,ke,lama){
+ for(let i=0,j=0;i<65536;i++,j+=4){const c=kat[i];peta[j]=c===4||c===5?255:0;peta[j+1]=c===2?255:0;peta[j+2]=c===1||c===3?255:0;peta[j+3]=255}
+ const b=badan(k),at=p=>{const x=(mir?1-p.x/W:p.x/W)*256|0,y=p.y/H*256|0;return x<0||y<0||x>255||y>255?-1:kat[y*256+x]};
+ // Batas leher baju asli: turun dari bahu tengah sampai ketemu kain
+ let nk=null;for(let i=-20;i<45;i++){const d=i/60;if(at(add(b.sm,b.down,b.U*d))===4&&at(add(b.sm,b.down,b.U*(d+.04)))===4){nk=d;break}}
+ let n=0,c=0;for(let i=1;i<8;i++)for(let j=-3;j<=3;j++){const q=at(add(add(b.sm,b.down,b.tl*(.12+i*.1)),b.across,j*b.sw*.13));if(q>=0){n++;c+=q===4}}
+ const s=sinar,isi=n?c/n:0;s.bare=s.bare?(isi>.5?0:1):(isi<.28?1:0);if(nk!==null&&!s.bare)s.neck+=(nk-s.neck)*(ke?.25:1);
+ if(ke%6===0){tx.drawImage(mid,0,0,32,32);const a=tx.getImageData(0,0,32,32).data;let R=0,Gg=0,Bb=0,cs=0,cn=0;for(let y=0;y<32;y++)for(let x=0;x<32;x++){const i=(y*32+x)*4,l=(a[i]*.3+a[i+1]*.59+a[i+2]*.11)/255;R+=a[i];Gg+=a[i+1];Bb+=a[i+2];if(kat[(y*8+4)*256+x*8+4]===4&&y/32<b.hm.y/H){cs+=l;cn++}}
+  const m=(R+Gg+Bb)/3||1,e=ke?.35:1,q=v=>1+(v/m-1)*.45;s.lum+=(m/1024/255-s.lum)*e;if(cn>6)s.avg+=(cs/cn-s.avg)*e;s.tint=[q(R),q(Gg),q(Bb)]}
+ return{tex:gpuTex(peta,lama,256,256),b,...s}}
 
-// Hasil pelacak datang lebih jarang dari gambar layar: simpan posisi + kecepatan, lalu perkirakan posisi sekarang.
-let track=null;
-function feed(raw,t){
- if(!track){track={t,p:raw.map(p=>({...p,vx:0,vy:0})),d:raw.map(p=>({...p}))};return}
- const dt=Math.max(.01,(t-track.t)/1000),u=Math.max(20,len(sub(raw[5],raw[6])));track.t=t;
- track.p=track.p.map((o,i)=>{const n=raw[i],m=len(sub(n,o))/u,k=Math.min(.95,.3+m*4),x=o.x+(n.x-o.x)*k,y=o.y+(n.y-o.y)*k,g=Math.min(1,m*12);return{x,y,s:o.s+(n.s-o.s)*.4,vx:o.vx*.5+(x-o.x)/dt*.5*g,vy:o.vy*.5+(y-o.y)/dt*.5*g}})}
-function now(t,dt){const a=Math.min(.12,Math.max(0,(t-track.t)/1000))*.8,k=1-Math.exp(-dt/.03);track.d=track.d.map((o,i)=>{const p=track.p[i];return{x:o.x+(p.x+p.vx*a-o.x)*k,y:o.y+(p.y+p.vy*a-o.y)*k,s:p.s}});track.d.mirror=true;return track.d}
+// ---------- Antrean hasil dan gambar ----------
+let hasil=[],bingkai=[],telat=120,bekas=[],minta=null;
+const foto1=()=>new Promise(ok=>{minta=ok}); // minta satu gambar yang persis sama dengan yang masuk ke layar
+function halus(n){const o=hasil.at(-1)?.k;if(!o)return n;const u=Math.max(20,len(sub(n[5],n[6]))),k=n.map((p,i)=>{const m=len(sub(p,o[i]))/u,e=Math.min(1,.35+m*7);return{x:o[i].x+(p.x-o[i].x)*e,y:o[i].y+(p.y-o[i].y)*e,s:o[i].s+(p.s-o[i].s)*.5}});k.mirror=n.mirror;return k}
+function saat(t){ // posisi badan tepat di waktu t
+ const i=hasil.findIndex(h=>h.t>=t);if(i<=0){const h=i===0?hasil[0]:hasil.at(-1);return h&&{k:h.k,m:h.m}}
+ const a=hasil[i-1],b=hasil[i],f=(t-a.t)/(b.t-a.t||1),k=a.k.map((p,j)=>({x:p.x+(b.k[j].x-p.x)*f,y:p.y+(b.k[j].y-p.y)*f,s:Math.min(p.s,b.k[j].s)}));k.mirror=a.k.mirror;return{k,m:f<.5?a.m:b.m}}
 const seen=k=>k[5].s>.3&&k[6].s>.3,ready=v=>v.readyState>=2&&v.videoWidth&&!document.hidden,nap=ms=>new Promise(r=>setTimeout(r,ms));
-
-async function look(my,v){let miss=0,n=0;
+async function look(my,v){let miss=0,ke=0,lalu=0;
  while(my===run){
-  if(!ready(v)){await nap(100);continue}
-  const W=v.videoWidth,H=v.videoHeight,t=performance.now(),raw=await pose(v,W,H,true);if(my!==run)return;const ms=performance.now()-t;Live.ms=Math.round(ms);
-  if(seen(raw)){miss=0;if(n++%8===0)light(v,raw,W,H,true);feed(raw,t);say('')}
-  else if(++miss>6){track=null;say('Mundur dikit sampai kepala, bahu, dan pinggang lu kelihatan.')}
-  await nap(Math.max(6,45-ms,ms*.3))}} // sisain waktu buat HP bernapas
+  const t=await Promise.race([foto1(),nap(500)]);if(my!==run)return;if(!t)continue;
+  const W=v.videoWidth,H=v.videoHeight,t0=performance.now();
+  let ok=false;if(seg)try{kelas(t0);ok=true}catch{seg=null}const t1=performance.now();
+  const raw=await pose(W,H,true);if(my!==run)return;const t2=performance.now();
+  if(seen(raw)){miss=0;const k=halus(raw),m=ok?bentuk(k,W,H,true,ke++,bekas.length>2?bekas.shift():null):null;hasil.push({t,k,m});while(hasil.length>6){const h=hasil.shift();if(h.m)bekas.push(h.m.tex)}say('')}
+  else if(++miss>6){hasil=[];say('Mundur dikit sampai kepala, bahu, dan pinggang lu kelihatan.')}
+  Live.ms=[Math.round(t1-t0),Math.round(t2-t1)];const now=performance.now(),mau=(now-t)+(lalu?now-lalu:60);lalu=now;telat+=(Math.min(280,Math.max(70,mau+12))-telat)*.12;
+  }}
 function paint(my,v){
- const c=$('view');let last=performance.now(),fr=0,t0=last,show=0;
- const step=t=>{if(my!==run)return;const T=performance.now(),dt=Math.min(.1,(T-last)/1000);last=T;
-  if(ready(v)){const k=track&&now(T,dt);show+=((k?1:0)-show)*Math.min(1,dt*9);c.style.opacity=show;if(k)dress(k,v.videoWidth,v.videoHeight,dt)}
-  if(++fr===30){Live.fps=Math.round(30000/(T-t0));fr=0;t0=T;if(location.hash==='#fps')$('lname').textContent=`${Live.fps} fps, lacak ${Live.ms} ms`}
+ const c=$('view');let last=performance.now(),fr=0,t0=last,vt=-1;
+ const step=()=>{if(my!==run)return;const T=performance.now(),dt=Math.min(.1,(T-last)/1000);last=T;
+  if(ready(v)){
+   if(v.currentTime!==vt){vt=v.currentTime;const b=bingkai.length>=12?bingkai.shift():{};b.tex=gpuTex(v,b.tex);b.t=T;b.w=v.videoWidth;b.h=v.videoHeight;bingkai.push(b);if(minta){ambil(v,b.w,b.h);const f=minta;minta=null;f(T)}}
+   const td=T-(hasil.length?telat:0);let f=bingkai[0];for(const b of bingkai)if(b.t<=td)f=b;
+   const s=hasil.length?saat(f.t):null;dress(f,s?.k,s?.m,true,dt);c.style.opacity=1}
+  if(++fr===30){Live.fps=Math.round(30000/(T-t0));fr=0;t0=T;if(location.hash==='#fps')$('lname').textContent=`${Live.fps} fps, ${Live.ms} ms, telat ${telat|0}, ${Live.seg||'tanpa peta'}`}
   requestAnimationFrame(step)};requestAnimationFrame(step)}
 async function camera(){
- stop();const my=run;$('bfoto').hidden=true;$('bkam').hidden=true;$('pic').hidden=true;$('cam0').hidden=false;
+ stop();const my=run;$('bfoto').hidden=true;$('bkam').hidden=true;$('cam0').hidden=false;
  let s;
  try{if(!navigator.mediaDevices?.getUserMedia)throw{name:'NotAllowedError'};say('Izinin kamera dulu ya.');s=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'user',width:{ideal:960},height:{ideal:720},frameRate:{ideal:30}}})}
  catch(e){if(my!==run)return;say(e?.name==='NotFoundError'?'Kameranya nggak ketemu di perangkat ini.':e?.name==='NotReadableError'?'Kameranya lagi dipakai aplikasi lain. Tutup dulu, terus coba lagi.':'Kamera belum bisa dipakai. Izinin kameranya, atau buka link ini langsung di Safari atau Chrome.');$('bkam').hidden=false;$('bfoto').hidden=!bodyImg;return}
  if(my!==run){s.getTracks().forEach(t=>t.stop());return}
  stream=s;const v=$('cam0');v.srcObject=s;await v.play().catch(()=>{});
  try{await engine();gpu()}catch{if(my===run){stop();say('Mesin pelacak badan gagal dimuat. Cek internet, terus coba lagi.');$('bkam').hidden=false}return}
- if(my!==run)return;say('');paint(my,v);look(my,v).catch(()=>{if(my===run){stop();say('Mode live berhenti. Coba nyalain lagi.');$('bkam').hidden=false}})}
+ if(my!==run)return;say('');paint(my,v);look(my,v).catch(e=>{console.error(e);if(my===run){stop();say('Mode live berhenti. Coba nyalain lagi.');$('bkam').hidden=false}})}
 let still=null;
 async function photo(){
  stop();const my=run;say('Lagi masang baju ke foto...');
- try{await engine();const im=await image(bodyImg);if(my!==run)return;$('pic').src=bodyImg;$('pic').hidden=false;$('cam0').hidden=true;
-  const k=await pose(im,im.width,im.height,false);if(my!==run)return;
-  $('bkam').hidden=false;$('bfoto').hidden=true;if(!seen(k)){say('Badannya belum kebaca di foto ini.');return}
-  light(im,k,im.width,im.height,false);$('view').style.opacity=1;still=()=>{dress(k,im.width,im.height,0)};still();say('')}
- catch{if(my===run){say('Foto ini belum bisa dipakai.');$('bkam').hidden=false}}}
-function stop(){run++;still=null;track=null;hem=null;stream?.getTracks().forEach(t=>t.stop());stream=null;$('cam0').srcObject=null;$('view').style.opacity=0}
-function thumbs(){const b=$('rack');b.replaceChildren(...items.map(g=>{const e=document.createElement('button');e.innerHTML=Baju.svg(g);e.setAttribute('aria-label',g.name);e.type='button';e.setAttribute('aria-pressed',g===cur);e.onclick=()=>wear(g.id).then(()=>still?.());return e}));$('lname').textContent=cur.name;b.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'center'})}
+ try{await engine();const im=await image(bodyImg);if(my!==run)return;$('cam0').hidden=true;const W=im.width,H=im.height;ambil(im,W,H);
+  if(seg)try{kelas(performance.now())}catch{seg=null}const k=await pose(W,H,false);if(my!==run)return;
+  $('bkam').hidden=false;$('bfoto').hidden=true;const f={tex:gpuTex(im),w:W,h:H},ok=seen(k),m=ok&&seg?bentuk(k,W,H,false,0):null;
+  still=()=>dress(f,ok?k:null,m,false,0);still();$('view').style.opacity=1;say(ok?'':'Badannya belum kebaca di foto ini.')}
+ catch(e){console.error(e);if(my===run){say('Foto ini belum bisa dipakai.');$('bkam').hidden=false}}}
+function stop(){run++;minta=null;still=null;hasil=[];hem=null;for(const b of bingkai)G?.gl.deleteTexture(b.tex);bingkai=[];stream?.getTracks().forEach(t=>t.stop());stream=null;$('cam0').srcObject=null;$('view').style.opacity=0}
+function thumbs(){const b=$('rack');b.replaceChildren(...items.map(g=>{const e=document.createElement('button');e.innerHTML=Baju.img(g);e.setAttribute('aria-label',g.name);e.type='button';e.setAttribute('aria-pressed',g===cur);e.onclick=()=>wear(g.id).then(()=>still?.());return e}));$('lname').textContent=cur.name;b.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'center'})}
 async function open(list,id,body,sh){items=list;bodyImg=body;if(sh)shape=sh;$('live').showModal();try{gpu();wear(id)}catch{say('Browser ini belum bisa ngegambar baju live.');return}camera()}
 addEventListener('DOMContentLoaded',()=>{$('lx').onclick=()=>$('live').close();$('live').onclose=stop;$('bkam').onclick=camera;$('bfoto').onclick=photo;$('size').oninput=()=>still?.();
- $('view').addEventListener('webglcontextlost',e=>{e.preventDefault();G=null;tex=null});$('view').addEventListener('webglcontextrestored',()=>{if(cur&&$('live').open)wear(cur.id).then(()=>still?.())})});
+ $('view').addEventListener('webglcontextlost',e=>{e.preventDefault();G=null;tex=null;bingkai=[];hasil=[];bekas=[]});$('view').addEventListener('webglcontextrestored',()=>{if(cur&&$('live').open)wear(cur.id).then(()=>still?.())})});
 addEventListener('pagehide',()=>stream&&$('live').close());
 return{open}})();
