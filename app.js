@@ -11,8 +11,8 @@ let dbp,editing=null,last=null,tab='pilih',fk='semua',fc='',saran=0;
 const db=()=>dbp??=new Promise((ok,no)=>{const r=indexedDB.open('padu',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 async function tx(mode,fn){const d=await db();return new Promise((ok,no)=>{const t=d.transaction('kv',mode),r=fn(t.objectStore('kv'));t.oncomplete=()=>ok(r?.result);t.onerror=t.onabort=()=>no(t.error)})}
 const gone=()=>{$('cmsg').textContent='HP ini nggak bisa nyimpen, mungkin memorinya penuh atau lagi mode privat. Perubahan hilang kalau halaman ditutup.'};
-const mine=x=>x.img?.startsWith('data:');
-const save=()=>tx('readwrite',s=>s.put({...S,items:S.items.map(x=>({...x,img:mine(x)?'':x.img,kain:'',cap:null}))},'state')).catch(gone);
+const mine=x=>!x.contoh&&x.img?.startsWith('data:');
+const save=()=>tx('readwrite',s=>s.put({...S,items:S.items.filter(x=>!x.contoh).map(x=>({...x,img:mine(x)?'':x.img,kain:'',cap:null}))},'state')).catch(gone);
 const keep=(id,img,full)=>tx('readwrite',s=>{s.put(img,'i:'+id);if(full)s.put(full,'f:'+id)}).catch(gone);
 const simpanKain=x=>tx('readwrite',s=>s.put({kain:x.kain||'',cap:x.cap||null},'k:'+x.id)).catch(gone);
 const drop=id=>tx('readwrite',s=>{s.delete('i:'+id);s.delete('f:'+id);s.delete('k:'+id)}).catch(()=>{});
@@ -28,7 +28,8 @@ async function load(){
    if(x.ask){if(x.ask.includes('kind'))x.baca=1;delete x.ask} // pertanyaan versi lama
    const k=await tx('readonly',s=>s.get('k:'+x.id)).catch(()=>null);if(k)Object.assign(x,k);else x.olah=1;
    if(!x.img)x.img=await tx('readonly',s=>s.get('i:'+x.id)).catch(()=>'')||''}}
- S.res=[]}
+ S.res=[];pasangContoh()}
+function pasangContoh(){S.items=S.items.filter(x=>!x.contoh);if(S.contoh!==0)S.items.unshift(...Contoh())}
 // Data versi lama nyimpen foto di dalam state: pindahin di belakang layar, sebelum save() pertama yang ngosongin img.
 async function migrate(){for(const x of S.items.filter(mine)){if(await tx('readonly',s=>s.get('i:'+x.id)))continue;const full=x.img;await keep(x.id,full,full);resize(full,360).then(t=>{x.img=t;return keep(x.id,t)}).catch(()=>{})}}
 const find=id=>S.items.find(x=>x.id===id),of=s=>S.items.filter(x=>x.slot===s);
@@ -37,18 +38,21 @@ const find=id=>S.items.find(x=>x.id===id),of=s=>S.items.filter(x=>x.slot===s);
 function shape(){const m=S.me,c=v=>Math.min(1.3,Math.max(.88,v));if(!m)return{dada:1,pinggang:1};const k=1+(m.w/(m.h/100)**2-22)*.018;
  return{dada:c(m.chest?1+(m.chest/m.h-.54)*1.5:k),pinggang:c(m.waist?1+(m.waist/m.h-.46)*1.5:k)}}
 // ---------- Cek hasil tebakan ----------
-const JENIS=()=>Object.entries(KIND).map(([v,d])=>`<option value="${v}">${d[0]}</option>`).join('');
+let buka=null; // baju yang daftar lengkapnya lagi dibuka
+const JENIS=()=>['atas','bawah'].map(s=>`<optgroup label="${s==='atas'?'Atasan':'Bawahan'}">${Object.entries(KIND).filter(([,d])=>d[1]===s).map(([v,d])=>`<option value="${v}">${d[0]}</option>`).join('')}</optgroup>`).join('');
+const tombol=(x,L,p)=>L.map(k=>`<button data-cek="${esc(x.id)}" data-jenis="${k}" aria-pressed="${k===p}">${KIND[k][0]}</button>`).join('');
 function question(){
  const l=S.items.filter(x=>x.baca||x.cek),q=$('ask');q.hidden=!l.length;if(!l.length)return;
- const siap=l.filter(x=>x.cek?.length),lagi=l.filter(x=>x.baca).length;
- q.innerHTML=`<h2>Bener nggak?</h2><p>${lagi?`Lagi baca ${lagi} foto...`:'Ketuk jenis yang bener.'}</p>${l.slice().reverse().map(x=>`<div class="cek"><img src="${esc(x.img)}" alt="Foto baju"><div>${x.baca?'<p>Lagi dibaca...</p>':`<div class="pilih">${x.cek.slice(0,3).map((k,i)=>`<button data-cek="${esc(x.id)}" data-k="${k}" aria-pressed="${i===0}">${KIND[k][0]}</button>`).join('')}</div><select data-lain="${esc(x.id)}" aria-label="Jenis lain"><option value="">${x.cek.length?'Bukan semuanya':'Pilih jenisnya'}</option>${JENIS()}</select>`}</div></div>`).join('')}${siap.length>1&&!lagi?`<button class="kunci" id="semua">${siap.length} tebakan udah bener</button>`:''}`}
+ const siap=l.filter(x=>x.cek?.length),lagi=l.filter(x=>x.baca).length,semua=s=>Object.keys(KIND).filter(k=>KIND[k][1]===s);
+ q.innerHTML=`<h2>Bener nggak?</h2><p>${lagi?`Lagi baca ${lagi} foto...`:'Ketuk jenis yang bener.'}</p>${l.slice().reverse().map(x=>{const lengkap=buka===x.id||x.cek&&!x.cek.length;return`<div class="cek"><img src="${esc(x.img)}" alt="Foto baju"><div>${x.baca?'<p>Lagi dibaca...</p>':lengkap?`<h3>Atasan</h3><div class="pilih">${tombol(x,semua('atas'),x.cek[0])}</div><h3>Bawahan</h3><div class="pilih">${tombol(x,semua('bawah'),x.cek[0])}</div>`:`<div class="pilih">${tombol(x,x.cek,x.cek[0])}</div><button class="tipis" data-buka="${esc(x.id)}">Bukan semuanya</button>`}</div></div>`}).join('')}${siap.length>1&&!lagi?`<button class="kunci" id="semua">${siap.length} tebakan udah bener</button>`:''}`}
 function setKind(x,k){const d=KIND[k];x.kind=k;x.slot=d[1];x.len=d[2];x.formal=d[3];if(d[4])x.pat=d[4];else if(x.pat==='denim'||x.pat==='logo'&&x.slot==='bawah')x.pat='polos'}
 function autoname(x){const b=`${KIND[x.kind][0].split(' /')[0]} ${Rating.shade(x.color)}`;let n=b,i=2;while(S.items.some(y=>y!==x&&y.name===n))n=`${b} ${i++}`;x.name=n}
 function pasti(x,k){if(k!==x.kind){setKind(x,k);if(x.auto)autoname(x)}delete x.cek;delete x.baca}
 // Foto dibaca satu-satu di belakang layar.
 let baca=Promise.resolve();
 function antre(x){baca=baca.then(async()=>{if(!x.baca||!find(x.id))return;let t=[];try{t=await Tebak.jenis(await kotak((await penuh(x.id))||x.img))}catch(e){console.warn(e)}
- if(!x.baca)return;delete x.baca;if(t[0]){setKind(x,t[0]);if(x.auto)autoname(x)}{const c=t.slice(0,3);if(c.length&&c.every(k=>KIND[k][1]===KIND[c[0]][1]))c[2]=t.find(k=>KIND[k][1]!==KIND[c[0]][1])||c[2];x.cek=c}save();if($('snap').open)drawSnap();else if(tab!=='pilih')draw();else drawPilih()})}
+ if(!x.baca)return;delete x.baca;if(x.pat==='kotak'||x.pat==='garis')t=[...t.filter(k=>!/jeans|denim/.test(k)),...t.filter(k=>/jeans|denim/.test(k))]; // jeans nggak bermotif
+ if(t[0]){setKind(x,t[0]);if(x.auto)autoname(x)}x.cek=t.slice(0,3);save();if($('snap').open)drawSnap();else if(tab!=='pilih')draw();else drawPilih()})}
 
 // ---------- Tampilan ----------
 const teks=(on,attr,t)=>`<button ${attr} aria-pressed="${on}">${t}</button>`;
@@ -87,7 +91,7 @@ function drawCloset(){
  question();$('cnt').textContent=S.items.length;
  const has=Object.keys(KIND).filter(k=>S.items.some(x=>x.kind===k));if(!['semua','atas','bawah',...has].includes(fk))fk='semua';
  const e=$('fk'),sx=e.scrollLeft;e.innerHTML=[['semua','Semua'],['atas','Atasan'],['bawah','Bawahan'],...has.map(k=>[k,KIND[k][0]])].map(([v,t])=>teks(fk===v,`data-fk="${v}"`,t)).join('');e.scrollLeft=sx;
- const C=[...new Set(S.items.map(x=>Rating.shade(x.color)))].sort();if(!C.includes(fc))fc='';$('fc').innerHTML='<option value="">Semua warna</option>'+C.map(c=>`<option ${c===fc?'selected':''} value="${c}">${cap(c)}</option>`).join('');$('filters').hidden=!S.items.length;
+ const C=[...new Set(S.items.map(x=>Rating.shade(x.color)))].sort();if(!C.includes(fc))fc='';$('fc').innerHTML='<option value="">Semua warna</option>'+C.map(c=>`<option ${c===fc?'selected':''} value="${c}">${cap(c)}</option>`).join('');$('filters').hidden=!S.items.length;$('contoh').textContent=S.contoh===0?'Munculin baju contoh':'Sembunyiin baju contoh';
  $('list').innerHTML=S.items.filter(x=>(fk==='semua'||x.slot===fk||x.kind===fk)&&(!fc||Rating.shade(x.color)===fc)).reverse().map(x=>`<button data-id="${esc(x.id)}">${Baju.img(x)}<span>${esc(x.name)}</span></button>`).join('')||(S.items.length?'<p>Nggak ada yang cocok sama saringan ini.</p>':[1,0,1].map(u=>`<div>${Baju.kosong(u)}</div>`).join('')+'<p>Belum ada baju. Ketuk Ambil foto, terus jepret satu-satu. Jenisnya ditebak otomatis.</p>')}
 function drawMe(){const m=S.me;
  $('mename').textContent=m?.name||'Profil';
@@ -140,7 +144,7 @@ function go(){
   for(const lim of[1,2,9])for(const o of all){if(out.length===3)break;if(out.includes(o)||(used[o.a]||0)>=lim||(used[o.b]||0)>=lim+1)continue;out.push(o);used[o.a]=(used[o.a]||0)+1;used[o.b]=(used[o.b]||0)+1}
   S.res=out.sort((x,y)=>y.q-x.q);S.kunci=kunci;saran=1}
  const o=S.res[saran-1];S.mix={a:o.a,b:o.b,k:'putih'};drawPilih(true);save()}
-const live=()=>Live.open(of('atas'),S.mix.a,S.body,shape());
+const live=()=>Live.open({atas:of('atas'),bawah:of('bawah'),a:S.mix.a,b:S.mix.b},S.body,shape());
 function show(t){tab=t;draw();scrollTo(0,0)}
 // Diperiksa dari atas ke bawah dulu, baru label nilainya turun.
 let scanT=0;function scan(){if(scanT)return;const h=$('rels'),diam=matchMedia('(prefers-reduced-motion:reduce)').matches;h.classList.add('scan');scanT=setTimeout(()=>{scanT=0;h.classList.remove('scan');drawLabel();$('label').showModal();$('label').scrollTop=0},diam?0:1000)}
@@ -156,7 +160,7 @@ $('regf').onsubmit=e=>{e.preventDefault();const m={};for(const k of RF){const v=
 $('rskip').onclick=()=>$('reg').close();$('reg').onclose=()=>{S.met=1;save()};$('meedit').onclick=openReg;
 
 // ---------- Detail baju ----------
-function edit(id){const x=find(id);if(!x)return;editing=id;$('efoto').src=x.img;$('e-kind').innerHTML=Object.entries(KIND).map(([v,d])=>`<option value="${v}">${d[0]}</option>`).join('');for(const k of['name','kind','len','pat','fit','color','accent','formal'])$('e-'+k).value=x[k];preview();$('dlg').showModal();$('dlg').scrollTop=0}
+function edit(id){const x=find(id);if(!x)return;editing=id;$('efoto').src=x.img;$('edel').hidden=!!x.contoh;$('e-kind').innerHTML=JENIS();for(const k of['name','kind','len','pat','fit','color','accent','formal'])$('e-'+k).value=x[k];preview();$('dlg').showModal();$('dlg').scrollTop=0}
 const isian=()=>{const x=find(editing);const g={slot:KIND[$('e-kind').value][1]};for(const k of['kind','len','pat','fit','color','accent'])g[k]=$('e-'+k).value;const sama=g.color===x.color&&(g.pat===x.pat||g.pat==='logo'||x.pat==='logo');return{...g,neck:g.color===x.color?x.neck:g.color,kain:sama?x.kain:'',kp:x.kp,cap:g.pat==='logo'||g.pat===x.pat?x.cap:null}};
 function preview(){$('egambar').innerHTML=Baju.img(isian())}
 $('e-kind').onchange=e=>{const d=KIND[e.target.value];$('e-len').value=d[2];$('e-formal').value=d[3];if(d[4])$('e-pat').value=d[4];else if($('e-pat').value==='denim')$('e-pat').value='polos'};
@@ -172,13 +176,14 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  else if(d.g){if(b.classList.contains('on'))edit(d.g);else{const p=b.parentElement;p.scrollTo({left:b.offsetLeft-(p.clientWidth-b.offsetWidth)/2,behavior:'smooth'})}}
  else if(d.foto){show('lemari');openSnap()}
  else if(d.id)edit(d.id);
- else if(d.cek){pasti(find(d.cek),d.k);draw();save()}
+ else if(d.buka){buka=d.buka;question()}
+ else if(d.cek){buka=null;pasti(find(d.cek),d.jenis);draw();save()}
  else if(b.id==='semua'){for(const x of S.items)if(x.cek?.length)pasti(x,x.cek[0]);$('cmsg').textContent='Sip, semua dicatat.';draw();save()}
  else if(d.fk){fk=d.fk;draw()}
  else if(d.shoe){S.mix.k=d.shoe;S.mix.own=1;drawLabel();drawTag();save()}
  else if(d.swap){const w=JSON.parse(d.swap);for(const k of['a','b','k'])if(w[k])S.mix[k]=w[k];S.mix.own=1;saran=0;$('label').close();drawPilih(true);save()}
  else if(d.log){const[a,c]=combo(),i=S.log.map(l=>l.a===a.id&&l.b===c.id&&l.occ===S.occ).lastIndexOf(true),v=S.log[i]?.v;if(i>=0)S.log.splice(i,1);if(v!==d.log)S.log.push({a:a.id,b:c.id,an:a.name,bn:c.name,occ:S.occ,v:d.log,t:Date.now()});drawLabel();save()}});
-$('cari').onclick=go;$('tag').onclick=scan;$('mlive').onclick=live;$('llive').onclick=()=>{$('label').close();live()};$('ltutup').onclick=()=>$('label').close();$('mulai').onclick=()=>{show('lemari');openSnap()};$('ask').onchange=e=>{const id=e.target.dataset.lain;if(id&&e.target.value){pasti(find(id),e.target.value);draw();save()}};$('fc').onchange=e=>{fc=e.target.value;draw()};
+$('contoh').onclick=()=>{S.contoh=S.contoh===0?1:0;pasangContoh();draw();save()};$('cari').onclick=go;$('tag').onclick=scan;$('mlive').onclick=live;$('llive').onclick=()=>{$('label').close();live()};$('ltutup').onclick=()=>$('label').close();$('mulai').onclick=()=>{show('lemari');openSnap()};$('fc').onchange=e=>{fc=e.target.value;draw()};
 $('gal').onchange=async e=>{const f=[...e.target.files];e.target.value='';if(!f.length)return;$('gal').disabled=true;try{await add(f)}finally{$('gal').disabled=false}};
 for(const id of['bcam','bgal'])$(id).onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{S.body=await shrink(f,1100);draw();save()}catch{$('body').textContent='Foto ini nggak kebaca. Coba JPG atau PNG.'}};
 $('bdel').onclick=()=>{S.body='';draw();save()};

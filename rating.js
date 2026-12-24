@@ -2,8 +2,10 @@
 window.Rating=(()=>{
 const OCC=['Nongkrong','Kampus','Kencan'];
 const KIND={ // [label, bagian, panjang, tingkat formal, motif bawaan]
- kaos:['Kaos','atas','pendek',2],polo:['Polo','atas','pendek',3],kemeja:['Kemeja','atas','panjang',4],sweater:['Sweater / hoodie','atas','panjang',2],jaket:['Jaket','atas','panjang',3],halfzip:['Half-zip','atas','panjang',3],denimjk:['Jaket jeans','atas','panjang',2],
- jeans:['Jeans','bawah','panjang',2,'denim'],bahan:['Celana bahan','bawah','panjang',4],santai:['Celana santai','bawah','panjang',1],pendek:['Celana pendek','bawah','pendek',1],rok:['Rok','bawah','rok',3]};
+ kaos:['Kaos','atas','pendek',2],kaospj:['Kaos lengan panjang','atas','panjang',2],tanktop:['Tank top / singlet','atas','buntung',1],jersey:['Jersey','atas','pendek',1],polo:['Polo','atas','pendek',3],
+ kemeja:['Kemeja','atas','panjang',4],kemejapd:['Kemeja lengan pendek','atas','pendek',3],sweater:['Sweater','atas','panjang',2],hoodie:['Hoodie','atas','panjang',2],cardigan:['Cardigan','atas','panjang',3],
+ halfzip:['Half-zip','atas','panjang',3],jaket:['Jaket','atas','panjang',3],denimjk:['Jaket jeans','atas','panjang',2],blazer:['Blazer / jas','atas','panjang',5],
+ jeans:['Jeans','bawah','panjang',2,'denim'],bahan:['Celana bahan / chino','bawah','panjang',4],kargo:['Celana kargo','bawah','panjang',2],santai:['Jogger / training','bawah','panjang',1],pendek:['Celana pendek','bawah','pendek',1],jeanspd:['Jeans pendek','bawah','pendek',1,'denim'],rok:['Rok','bawah','rok',3]};
 const SHOE={putih:['Sneakers putih','#f7f7f4',2],gelap:['Sneakers gelap','#26262a',2],pantofel:['Pantofel / loafers','#3a2419',4.5],lari:['Sepatu lari','#c9f04b',1],sandal:['Sandal','#8a6a4c',1]};
 const RANGE={Nongkrong:[1.5,3],Kampus:[2,3.5],Kencan:[2,4]};
 const clamp=v=>Math.round(Math.min(100,Math.max(10,v)));
