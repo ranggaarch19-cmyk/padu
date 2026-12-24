@@ -75,7 +75,7 @@ function drawPilih(halus){
  $('occ').innerHTML=OCC.map(v=>teks(S.occ===v,`data-occ="${v}"`,v)).join('');
  const[a,b]=combo();rel('ra','atas',a,halus);rel('rb','bawah',b,halus);drawTag()}
 function drawTag(){
- const r=nilai(),x=saran?`Saran ${saran} dari ${S.res.length}. `:'';$('tag').disabled=!r;$('tag').hidden=!NILAI&&!!r;$('saran').hidden=NILAI||!r;$('saran').textContent=kerja?'Foto aslinya lagi dibikin, 1 sampai 3 menit.':x.trim();$('cari').hidden=$('mlive').hidden=!r;$('basli').hidden=!r;$('mulai').hidden=!!r;
+ const r=nilai(),x=saran?`Saran ${saran} dari ${S.res.length}. `:'';$('tag').disabled=!r;$('tag').hidden=!NILAI&&!!r;$('saran').hidden=NILAI||!r;$('saran').textContent=kerja?'Foto realistisnya lagi dibikin, 1 sampai 3 menit.':x.trim();$('cari').hidden=$('mlive').hidden=!r;$('basli').hidden=!r;$('mulai').hidden=!!r;
  $('tag').innerHTML=r?`<b>${r.s}</b><span>${x}${r.verdict[0]}</span><em>Lihat nilai</em>`:'<span>Gantungannya masih kosong. Foto minimal satu atasan dan satu bawahan, dilipat juga boleh.</span>'}
 function drawLabel(){
  const[a,b,k]=combo(),r=nilai();if(!r)return;
@@ -170,7 +170,7 @@ async function asli(ulang){
  const ada=await tx('readonly',s=>s.get(kunciAsli(a,b))).catch(()=>null);if(ada&&ulang!==true)return hasilAsli(ada,a,b);
  await cekAI();
  if(!AI?.layanan)return gratis(a,b);
- layar(`<h2>Bikin foto aslinya?</h2><p>${esc(a.name)} + ${esc(b.name)}</p><p>Foto badan lu dan gambar dua baju ini dikirim ke <strong>${esc(AI.layanan)}</strong>, dan bisa kena biaya di akun lu. Sisa jatah hari ini ${+AI.sisa} gambar.</p>`,'<button class="kunci" data-asli="kirim">Kirim dan bikin</button>')}
+ layar(`<h2>Bikin foto realistis?</h2><p>${esc(a.name)} + ${esc(b.name)}</p><p>Foto badan lu dan gambar dua baju ini dikirim ke <strong>${esc(AI.layanan)}</strong>, dan bisa kena biaya di akun lu. Sisa jatah hari ini ${+AI.sisa} gambar.</p>`,'<button class="kunci" data-asli="kirim">Kirim dan bikin</button>')}
 const PERINTAH=(a,b)=>`Foto 1 adalah saya. Gambar 2 adalah atasan saya (${a.name}) dan gambar 3 adalah bawahan saya (${b.name}). ${a.contoh||b.contoh?'Gambar baju bisa berupa ilustrasi: buat jadi kain asli dengan warna, motif, dan potongan yang sama.':'Bajunya difoto dalam keadaan dilipat.'}
 
 Buat satu foto realistis saya memakai atasan dan bawahan itu.
@@ -185,7 +185,7 @@ Buat satu foto realistis saya memakai atasan dan bawahan itu.
 let paket=null;
 async function gratis(a,b){
  paket=null;const bagi=!!navigator.canShare?.({files:[new File(['x'],'x.jpg',{type:'image/jpeg'})]});
- layar(`<h2>Bikin foto aslinya, gratis</h2><p>${esc(a.name)} + ${esc(b.name)}</p><ol class="langkah"><li><button class="biasa" data-asli="salin">Salin perintah</button></li><li><button class="biasa" data-asli="bagi" disabled>${bagi?'Kirim 3 foto':'Simpan 3 foto'}</button><p>${bagi?'Pilih ChatGPT atau Gemini. Kalau nggak ada di daftar, simpan fotonya dulu.':'Upload ketiganya ke ChatGPT atau Gemini.'} Tempel perintahnya di sana, terus kirim.</p></li><li><label class="btn kunci">Masukin hasilnya<input id="ahasil" type="file" accept="image/*"></label><p>Simpan gambar jadinya ke galeri, terus pilih di sini.</p></li></ol><p class="kecil">Foto badan lu bakal masuk ke layanan yang lu pilih. Padu sendiri nggak nyimpen di luar HP ini.</p><p id="apesan" role="status"></p>`,'');
+ layar(`<h2>Bikin foto realistis, gratis</h2><p>${esc(a.name)} + ${esc(b.name)}</p><ol class="langkah"><li><button class="biasa" data-asli="salin">Salin perintah</button></li><li><button class="biasa" data-asli="bagi" disabled>${bagi?'Kirim 3 foto':'Simpan 3 foto'}</button><p>${bagi?'Pilih ChatGPT atau Gemini. Kalau nggak ada di daftar, simpan fotonya dulu.':'Upload ketiganya ke ChatGPT atau Gemini.'} Tempel perintahnya di sana, terus kirim.</p></li><li><label class="btn kunci">Masukin hasilnya<input id="ahasil" type="file" accept="image/*"></label><p>Simpan gambar jadinya ke galeri, terus pilih di sini.</p></li></ol><p class="kecil">Foto badan lu bakal masuk ke layanan yang lu pilih. Padu sendiri nggak nyimpen di luar HP ini.</p><p id="apesan" role="status"></p>`,'');
  const k=kunciAsli(a,b);$('ahasil').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const g=await shrink(f,1500);await tx('readwrite',s=>s.put(g,k)).catch(()=>{});hasilAsli(g,a,b)}catch{$('apesan').textContent='Fotonya nggak kebaca. Coba simpan ulang sebagai JPG atau PNG.'}};
  try{const L=[['1-badan',jpg(...await pic(S.body).then(i=>[i,i.width,i.height,'#ffffff']))],['2-atasan',await fotoBaju(a)],['3-bawahan',await fotoBaju(b)]];
   const files=await Promise.all(L.map(async([n,d])=>{const m=d.slice(5,d.indexOf(';'));return new File([Uint8Array.from(atob(d.split(',')[1]),c=>c.charCodeAt(0))],n+(m==='image/png'?'.png':'.jpg'),{type:m})}));
@@ -199,7 +199,7 @@ async function kirimAsli(){
  const[a,b]=combo();if(kerja||!a||!b||!S.body)return;$('asli').close();const k=kunciAsli(a,b);kerja=k;drawPilih();
  try{const isi={badan:jpg(...await pic(S.body).then(i=>[i,i.width,i.height,'#ffffff'])),atasan:await fotoBaju(a),bawahan:await fotoBaju(b),namaAtasan:a.name,namaBawahan:b.name,panjang:b.len,ilustrasi:!!(a.contoh||b.contoh)};
   const r=await fetch('api/asli',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(isi)}),d=await r.json();if(!d.foto)throw Error(d.pesan||'Gagal. Coba lagi.');
-  await tx('readwrite',s=>s.put(d.foto,k)).catch(()=>{});kerja=null;if($('live').open||$('snap').open)$('saran').textContent='Foto aslinya udah jadi.';else hasilAsli(d.foto,a,b)}
+  await tx('readwrite',s=>s.put(d.foto,k)).catch(()=>{});kerja=null;if($('live').open||$('snap').open)$('saran').textContent='Foto realistisnya udah jadi.';else hasilAsli(d.foto,a,b)}
  catch(e){kerja=null;layar(`<h2>Belum jadi</h2><p>${esc(e instanceof TypeError?'Servernya nggak nyaut. Pastiin masih nyala.':e.message)}</p>`,'')}
  if(tab==='pilih')drawPilih()}
 $('basli').onclick=asli;

@@ -46,7 +46,7 @@ dl div{border-top:2px dashed #16302a55;padding:9px 0;display:grid;grid-template-
 .swap{background:var(--tag);width:100%;text-align:left;padding:12px 14px;border-radius:3px}.swap strong{display:block}
 .ke{display:grid;grid-template-columns:repeat(3,1fr)}.ke strong{display:block;font:700 38px/1 'Barlow Condensed'}
 .pilih{display:flex;flex-wrap:wrap;gap:8px}.pilih button{border:2px solid var(--tinta);border-radius:3px;padding:8px 12px;font-size:16px;display:flex;gap:8px;align-items:center}.pilih [aria-pressed=true]{background:var(--tinta);color:#fff}.pilih i{width:16px;height:16px;border-radius:50%;box-shadow:0 0 0 1px #16302a88}
-#basli{grid-column:1/-1}.kaki{grid-template-columns:1fr 1fr;grid-auto-flow:row!important}#mulai{grid-column:1/-1}#aisi{display:grid;gap:10px}.langkah{padding-left:24px;margin:0;display:grid;gap:14px}.langkah li{font:700 22px/1.2 "Barlow Condensed"}.langkah li>*{font:600 17px/1.3 Barlow,system-ui,sans-serif}.langkah p{font-weight:400;font-size:16px;margin-top:6px}.langkah .btn,.langkah button{display:inline-flex}.langkah button:disabled{opacity:.5}
+#mlive{grid-column:1/-1}.kaki{grid-template-columns:1fr 1fr;grid-auto-flow:row!important}#mulai{grid-column:1/-1}#aisi{display:grid;gap:10px}.langkah{padding-left:24px;margin:0;display:grid;gap:14px}.langkah li{font:700 22px/1.2 "Barlow Condensed"}.langkah li>*{font:600 17px/1.3 Barlow,system-ui,sans-serif}.langkah p{font-weight:400;font-size:16px;margin-top:6px}.langkah .btn,.langkah button{display:inline-flex}.langkah button:disabled{opacity:.5}
 #aisi img{width:100%;display:block;border-radius:3px}#atombol{align-items:center;text-decoration:none}#atombol a{text-decoration:none;min-height:44px}
 #lisi .kecil{margin-top:18px}.bawahnya{position:sticky;bottom:0;background:var(--kertas);display:flex;gap:10px;padding:12px 20px 16px}.bawahnya>*{flex:1}
 form{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:24px 20px 20px}form h3{font-size:32px}form h3,form .wide{grid-column:1/-1}
@@ -84,7 +84,7 @@ label{font-weight:600;font-size:16px}form label{display:grid;gap:4px;align-conte
 <div class="geser" id="occ" role="group" aria-label="Mau ke mana?"></div>
 <div id="rels"><div class="rel"><div id="ra" role="group" aria-label="Atasan"></div><p id="ran"></p></div><div class="rel"><div id="rb" role="group" aria-label="Bawahan"></div><p id="rbn"></p></div></div>
 <p id="saran" role="status"></p><button id="tag"></button>
-<div class="kaki"><button class="kunci" id="basli" hidden>Lihat aslinya</button><button class="biasa" id="cari">Cariin outfit</button><button class="biasa" id="mlive">Coba live</button><button class="biasa" id="mulai" hidden>Foto baju pertama</button></div>
+<div class="kaki"><button class="kunci" id="mlive">Coba live</button><button class="biasa" id="cari">Cariin outfit</button><button class="biasa" id="basli" hidden>Foto realistis</button><button class="biasa" id="mulai" hidden>Foto baju pertama</button></div>
 </section>
 <section class="hal" data-tab="lemari" hidden>
 <h1>Lemari, <span id="cnt"></span> baju</h1>
@@ -107,7 +107,7 @@ label{font-weight:600;font-size:16px}form label{display:grid;gap:4px;align-conte
 </main>
 <nav id="nav" aria-label="Menu"><button data-go="pilih">Pilih</button><button data-go="lemari">Lemari</button><button data-go="profil">Profil</button></nav>
 <dialog id="label" aria-labelledby="lt"><div class="kertas" id="lisi"></div><div class="bawahnya"><button class="kunci" id="llive">Coba live</button><button class="biasa" id="ltutup">Tutup</button></div></dialog>
-<dialog id="asli" aria-label="Lihat aslinya"><div class="kertas" id="aisi"></div><div class="bawahnya" id="atombol"></div></dialog>
+<dialog id="asli" aria-label="Foto realistis"><div class="kertas" id="aisi"></div><div class="bawahnya" id="atombol"></div></dialog>
 <dialog id="reg" aria-labelledby="regt"><form id="regf">
 <h3 id="regt">Kenalan dulu</h3>
 <p class="wide">Ukurannya dipakai buat nyesuain lebar baju di badan lu.</p>
@@ -146,5 +146,5 @@ label{font-weight:600;font-size:16px}form label{display:grid;gap:4px;align-conte
 <label class="wide">Tingkat formal<select id="e-formal"><option value="1">1, buat di rumah</option><option value="2">2, santai</option><option value="3">3, smart casual</option><option value="4">4, rapi</option><option value="5">5, formal</option></select></label>
 <div class="baris wide"><button class="kunci" type="submit">Simpan</button><button type="button" id="ecancel" class="tipis">Tutup</button><button type="button" id="edel" class="tipis">Hapus baju</button></div>
 </form></dialog>
-<script src="kain.js?v=30"></script><script src="tebak.js?v=30"></script><script src="live.js?v=30"></script><script src="rating.js?v=30"></script><script src="contoh.js?v=30"></script><script src="baju.js?v=30"></script><script src="app.js?v=30"></script>
+<script src="kain.js?v=31"></script><script src="tebak.js?v=31"></script><script src="live.js?v=31"></script><script src="rating.js?v=31"></script><script src="contoh.js?v=31"></script><script src="baju.js?v=31"></script><script src="app.js?v=31"></script>
 </body></html>
