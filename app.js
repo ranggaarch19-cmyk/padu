@@ -75,7 +75,7 @@ function drawPilih(halus){
  $('occ').innerHTML=OCC.map(v=>teks(S.occ===v,`data-occ="${v}"`,v)).join('');
  const[a,b]=combo();rel('ra','atas',a,halus);rel('rb','bawah',b,halus);drawTag()}
 function drawTag(){
- const r=nilai(),x=saran?`Saran ${saran} dari ${S.res.length}. `:'';$('tag').disabled=!r;$('tag').hidden=!NILAI&&!!r;$('saran').hidden=NILAI||!r;$('saran').textContent=x.trim();$('cari').hidden=$('mlive').hidden=!r;$('mulai').hidden=!!r;
+ const r=nilai(),x=saran?`Saran ${saran} dari ${S.res.length}. `:'';$('tag').disabled=!r;$('tag').hidden=!NILAI&&!!r;$('saran').hidden=NILAI||!r;$('saran').textContent=kerja?'Foto aslinya lagi dibikin, 1 sampai 3 menit.':x.trim();$('cari').hidden=$('mlive').hidden=!r;$('basli').hidden=!r;$('mulai').hidden=!!r;
  $('tag').innerHTML=r?`<b>${r.s}</b><span>${x}${r.verdict[0]}</span><em>Lihat nilai</em>`:'<span>Gantungannya masih kosong. Foto minimal satu atasan dan satu bawahan, dilipat juga boleh.</span>'}
 function drawLabel(){
  const[a,b,k]=combo(),r=nilai();if(!r)return;
@@ -153,6 +153,57 @@ for(const[id,s]of[['ra','a'],['rb','b']]){let t;$(id).addEventListener('scroll',
   if(!c||S.mix[s]===c.dataset.g)return;S.mix[s]=c.dataset.g;S.mix.own=0;saran=0;const g=find(c.dataset.g);for(const h of e.children){h.classList.toggle('on',h===c);h.setAttribute('aria-pressed',h===c)}$(id+'n').textContent=g.name;drawTag();save()},110)},{passive:true})}
 addEventListener('resize',()=>{if(tab==='pilih')for(const i of['ra','rb'])$(i).scrollTo({left:pas($(i)),behavior:'instant'})});
 
+// ---------- Lihat aslinya ----------
+// Foto realistis dari AI. Gratis: Padu nyiapin foto dan perintah, orangnya nerusin ke ChatGPT atau Gemini, hasilnya dimasukin balik.
+// Otomatis: lewat server/server.py, cuma kalau servernya nyala dan kuncinya diisi.
+let AI=null,kerja=null;const jejak=s=>{let h=5381;for(let i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))>>>0;return h.toString(36)};
+const lokal=['localhost','127.0.0.1'].includes(location.hostname);
+const cekAI=async()=>{if(lokal)try{const r=await fetch('api/siap');AI=r.ok?await r.json():null}catch{AI=null}return AI};
+const kunciAsli=(a,b)=>'a:'+jejak([S.body.length,S.body.slice(-400),a.id,kode(a),b.id,kode(b)].join('|'));
+const jpg=(im,W,H,bg)=>{const c=canvas(W,H),x=c.getContext('2d');x.fillStyle=bg;x.fillRect(0,0,W,H);const k=Math.min(W/im.width,H/im.height);x.drawImage(im,(W-im.width*k)/2,(H-im.height*k)/2,im.width*k,im.height*k);return c.toDataURL('image/jpeg',.9)};
+async function fotoBaju(g){if(!g.contoh){const f=await penuh(g.id);if(f)return f}return jpg(await pic(await Baju.url(g)),800,1000,'#ffffff')}
+function layar(isi,tombol){$('aisi').innerHTML=isi;$('atombol').innerHTML=tombol+'<button class="biasa" data-asli="tutup">Tutup</button>';if(!$('asli').open)$('asli').showModal()}
+async function asli(ulang){
+ const[a,b]=combo();if(!a||!b)return;
+ if(kerja)return layar('<h2>Masih dibikin</h2><p>Biasanya 1 sampai 3 menit. Tutup aja, nanti muncul sendiri.</p>','');
+ if(!S.body)return layar('<h2>Butuh foto badan</h2><p>Pakai foto dari kepala sampai kaki, di tempat terang.</p>','<button class="kunci" data-asli="badan">Tambah foto</button>');
+ const ada=await tx('readonly',s=>s.get(kunciAsli(a,b))).catch(()=>null);if(ada&&ulang!==true)return hasilAsli(ada,a,b);
+ await cekAI();
+ if(!AI?.layanan)return gratis(a,b);
+ layar(`<h2>Bikin foto aslinya?</h2><p>${esc(a.name)} + ${esc(b.name)}</p><p>Foto badan lu dan gambar dua baju ini dikirim ke <strong>${esc(AI.layanan)}</strong>, dan bisa kena biaya di akun lu. Sisa jatah hari ini ${+AI.sisa} gambar.</p>`,'<button class="kunci" data-asli="kirim">Kirim dan bikin</button>')}
+const PERINTAH=(a,b)=>`Foto 1 adalah saya. Gambar 2 adalah atasan saya (${a.name}) dan gambar 3 adalah bawahan saya (${b.name}). ${a.contoh||b.contoh?'Gambar baju bisa berupa ilustrasi: buat jadi kain asli dengan warna, motif, dan potongan yang sama.':'Bajunya difoto dalam keadaan dilipat.'}
+
+Buat satu foto realistis saya memakai atasan dan bawahan itu.
+
+- Jangan ubah wajah, rambut, warna kulit, bentuk badan, pose, dan latar dari foto 1.
+- Bajunya harus sama persis dengan gambar 2 dan 3: warna, motif, jarak garis, bentuk kerah, logo, dan letak logonya.
+- Perhatikan warna tiap bagian secara terpisah. Warna kerah bisa beda dari warna garis atau badan baju.
+- Bayangan gelap di foto baju adalah bayangan HP, bukan motif. Abaikan.
+- Panjang bawahan: ${{pendek:'pendek, di atas lutut',rok:'rok'}[b.len]||'panjang sampai mata kaki'}. Kalau kaki di foto 1 tidak kelihatan sampai bawah, tampilkan sampai batas foto saja.
+- Kain jatuh alami di badan: ada lipatan, ketebalan, dan bayangan yang cocok dengan cahaya di foto 1.
+- Jangan tambah aksesori, tulisan, atau pakaian lain.`;
+let paket=null;
+async function gratis(a,b){
+ paket=null;const bagi=!!navigator.canShare?.({files:[new File(['x'],'x.jpg',{type:'image/jpeg'})]});
+ layar(`<h2>Bikin foto aslinya, gratis</h2><p>${esc(a.name)} + ${esc(b.name)}</p><ol class="langkah"><li><button class="biasa" data-asli="salin">Salin perintah</button></li><li><button class="biasa" data-asli="bagi" disabled>${bagi?'Kirim 3 foto':'Simpan 3 foto'}</button><p>${bagi?'Pilih ChatGPT atau Gemini. Kalau nggak ada di daftar, simpan fotonya dulu.':'Upload ketiganya ke ChatGPT atau Gemini.'} Tempel perintahnya di sana, terus kirim.</p></li><li><label class="btn kunci">Masukin hasilnya<input id="ahasil" type="file" accept="image/*"></label><p>Simpan gambar jadinya ke galeri, terus pilih di sini.</p></li></ol><p class="kecil">Foto badan lu bakal masuk ke layanan yang lu pilih. Padu sendiri nggak nyimpen di luar HP ini.</p><p id="apesan" role="status"></p>`,'');
+ const k=kunciAsli(a,b);$('ahasil').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const g=await shrink(f,1500);await tx('readwrite',s=>s.put(g,k)).catch(()=>{});hasilAsli(g,a,b)}catch{$('apesan').textContent='Fotonya nggak kebaca. Coba simpan ulang sebagai JPG atau PNG.'}};
+ try{const L=[['1-badan',jpg(...await pic(S.body).then(i=>[i,i.width,i.height,'#ffffff']))],['2-atasan',await fotoBaju(a)],['3-bawahan',await fotoBaju(b)]];
+  const files=await Promise.all(L.map(async([n,d])=>{const m=d.slice(5,d.indexOf(';'));return new File([Uint8Array.from(atob(d.split(',')[1]),c=>c.charCodeAt(0))],n+(m==='image/png'?'.png':'.jpg'),{type:m})}));
+  paket={files,bagi,teks:PERINTAH(a,b)};const t=document.querySelector('[data-asli=bagi]');if(t)t.disabled=false}
+ catch{$('apesan').textContent='Foto bajunya nggak kebaca. Coba foto ulang bajunya.'}}
+async function salin(){const t=paket?.teks||PERINTAH(...combo());try{await navigator.clipboard.writeText(t);$('apesan').textContent='Perintahnya udah disalin.'}catch{const e=document.createElement('textarea');e.value=t;e.rows=6;e.readOnly=true;e.style.width='100%';$('apesan').replaceChildren('Salin manual teks ini:',e);e.select()}}
+async function bagikan(){if(!paket)return;if(paket.bagi)try{await navigator.share({files:paket.files});$('apesan').textContent='Udah dikirim. Jangan lupa tempel perintahnya.';return}catch(e){if(e.name==='AbortError')return}
+ for(const f of paket.files){const u=URL.createObjectURL(f),l=document.createElement('a');l.href=u;l.download=f.name;l.click();setTimeout(()=>URL.revokeObjectURL(u),9000);await new Promise(r=>setTimeout(r,350))}$('apesan').textContent='Tiga fotonya udah disimpan.'}
+function hasilAsli(f,a,b){layar(`<img src="${esc(f)}" alt="Lu pakai ${esc(a.name)} dan ${esc(b.name)}"><p>${esc(a.name)} + ${esc(b.name)}. Dibikin AI, jadi warna dan detailnya bisa meleset dikit.</p>`,`<a class="kunci" download="padu.jpg" href="${esc(f)}">Simpan foto</a><button class="tipis" data-asli="ulang">Bikin ulang</button>`)}
+async function kirimAsli(){
+ const[a,b]=combo();if(kerja||!a||!b||!S.body)return;$('asli').close();const k=kunciAsli(a,b);kerja=k;drawPilih();
+ try{const isi={badan:jpg(...await pic(S.body).then(i=>[i,i.width,i.height,'#ffffff'])),atasan:await fotoBaju(a),bawahan:await fotoBaju(b),namaAtasan:a.name,namaBawahan:b.name,panjang:b.len,ilustrasi:!!(a.contoh||b.contoh)};
+  const r=await fetch('api/asli',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(isi)}),d=await r.json();if(!d.foto)throw Error(d.pesan||'Gagal. Coba lagi.');
+  await tx('readwrite',s=>s.put(d.foto,k)).catch(()=>{});kerja=null;if($('live').open||$('snap').open)$('saran').textContent='Foto aslinya udah jadi.';else hasilAsli(d.foto,a,b)}
+ catch(e){kerja=null;layar(`<h2>Belum jadi</h2><p>${esc(e instanceof TypeError?'Servernya nggak nyaut. Pastiin masih nyala.':e.message)}</p>`,'')}
+ if(tab==='pilih')drawPilih()}
+$('basli').onclick=asli;
+
 // ---------- Profil ----------
 const RF=['name','h','w','chest','waist'];
 function openReg(){for(const k of RF)$('r-'+k).value=S.me?.[k]||'';$('regt').textContent=S.me?'Ukuran badan':'Kenalan dulu';$('reg').showModal()}
@@ -175,6 +226,12 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  else if(d.occ){S.occ=d.occ;saran=0;S.mix.own=0;drawPilih();$('occ').querySelector('[aria-pressed=true]').focus({preventScroll:true});save()}
  else if(d.g){if(b.classList.contains('on'))edit(d.g);else{const p=b.parentElement;p.scrollTo({left:b.offsetLeft-(p.clientWidth-b.offsetWidth)/2,behavior:'smooth'})}}
  else if(d.foto){show('lemari');openSnap()}
+ else if(d.asli==='tutup')$('asli').close();
+ else if(d.asli==='badan'){$('asli').close();show('profil');$('body').scrollIntoView({block:'center'})}
+ else if(d.asli==='ulang')asli(true);
+ else if(d.asli==='salin')salin();
+ else if(d.asli==='bagi')bagikan();
+ else if(d.asli==='kirim')kirimAsli();
  else if(d.id)edit(d.id);
  else if(d.buka){buka=d.buka;question()}
  else if(d.cek){buka=null;pasti(find(d.cek),d.jenis);draw();save()}

@@ -66,4 +66,5 @@ const kunci=g=>[g.kind,g.slot,g.color,g.accent,g.neck,g.pat,g.len,g.fit,g.kain?.
 async function kerja(){if(jalan)return;jalan=true;while(antre.length){const[k,g]=antre.shift();try{const u=await render(g);simpan.set(k,u);document.querySelectorAll(`[data-bj="${CSS.escape(k)}"]`).forEach(e=>{e.src=u})}catch(e){simpan.delete(k);console.error(e)}await new Promise(r=>setTimeout(r))}jalan=false}
 const TITIK='data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 function img(g){const k=kunci(g),u=simpan.get(k);if(u===undefined){simpan.set(k,'');antre.push([k,{...g}]);kerja()}return`<img class="bj" alt="" data-bj="${k.replace(/"/g,'')}" src="${u||TITIK}">`}
-return{img,kosong}})();
+const url=async g=>simpan.get(kunci(g))||render(g);
+return{img,url,kosong}})();
